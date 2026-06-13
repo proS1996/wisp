@@ -428,10 +428,10 @@
       <div class="setting-row">
         <span class="setting-label">Model</span>
         <div class="pill-group" id="modelGroup">
-          <button class="pill active" data-val="gemini-2.5-pro-preview-06-05" onclick="setPill('modelGroup',this)">Pro 2.5</button>
-          <button class="pill" data-val="gemini-2.0-flash" onclick="setPill('modelGroup',this)">Flash 2.0</button>
-          <button class="pill" data-val="gemini-1.5-pro" onclick="setPill('modelGroup',this)">Pro 1.5</button>
-          <button class="pill" data-val="gemini-1.5-flash" onclick="setPill('modelGroup',this)">Flash 1.5</button>
+          <button class="pill active" data-val="gemini-2.5-flash-preview-05-20" onclick="setPill('modelGroup',this)">2.5 Flash ⚡</button>
+          <button class="pill" data-val="gemini-2.0-flash" onclick="setPill('modelGroup',this)">2.0 Flash</button>
+          <button class="pill" data-val="gemini-1.5-flash" onclick="setPill('modelGroup',this)">1.5 Flash</button>
+          <button class="pill" data-val="gemini-2.5-pro" onclick="setPill('modelGroup',this)">2.5 Pro 🔑</button>
         </div>
       </div>
       <div class="setting-row">
@@ -599,7 +599,7 @@ async function analyze() {
     return;
   }
 
-  const model = getPillVal('modelGroup') || 'gemini-2.5-pro-preview-06-05';
+  const model = getPillVal('modelGroup') || 'gemini-2.5-flash-preview-05-20';
   const lang  = getPillVal('langGroup')  || 'Python';
   const mode  = getPillVal('modeGroup')  || 'full';
 
@@ -628,7 +628,24 @@ async function analyze() {
     );
 
     const data = await res.json();
-    if (data.error) { showError(`Gemini: ${data.error.message}`); return; }
+
+    if (data.error) {
+      const code = data.error.code;
+      const msg  = data.error.message || '';
+
+      if (code === 404 || msg.includes('not found') || msg.includes('not supported')) {
+        showError(`Model "${model}" not available on your API key.\n\n✅ Use "2.5 Flash ⚡" or "2.0 Flash" — these work on free keys.\n🔑 "2.5 Pro" needs a paid Gemini API key.`);
+      } else if (code === 400 && msg.includes('API_KEY')) {
+        showError('Invalid API key. Check the key in Settings panel.');
+      } else if (code === 429) {
+        showError('Rate limit hit. Wait a moment and try again.');
+      } else if (code === 403) {
+        showError(`Access denied for model "${model}".\nTry "2.5 Flash ⚡" instead — it works on free keys.`);
+      } else {
+        showError(`Gemini error (${code}): ${msg}`);
+      }
+      return;
+    }
 
     const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     renderResult(raw, lang);
