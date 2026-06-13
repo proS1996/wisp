@@ -15,5 +15,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onScreenshotCaptured: (cb) => ipcRenderer.on('screenshot-captured', (_, d) => cb(d)),
   onScreenshotError: (cb) => ipcRenderer.on('screenshot-error', () => cb()),
   onClearResult: (cb) => ipcRenderer.on('clear-result', () => cb()),
+  onTriggerAnalyze: (cb) => ipcRenderer.on('trigger-analyze', () => cb()),
   onSettingsUpdated: (cb) => ipcRenderer.on('settings-updated', (_, d) => cb(d)),
 });

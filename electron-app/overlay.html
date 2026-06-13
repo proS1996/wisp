@@ -276,10 +276,10 @@
     <!-- HINT -->
     <div class="shortcut-hint">
       <kbd>⌘⇧S</kbd> Screenshot &nbsp;·&nbsp;
+      <kbd>⌘⇧↵</kbd> Analyze &nbsp;·&nbsp;
+      <kbd>⌘⇧R</kbd> Reset &nbsp;·&nbsp;
       <kbd>⌘⇧Space</kbd> Toggle &nbsp;·&nbsp;
-      <kbd>⌘⇧C</kbd> Settings &nbsp;·&nbsp;
-      <kbd>⌘⇧↑↓←→</kbd> Move &nbsp;·&nbsp;
-      Pinch to zoom
+      <kbd>⌘⇧C</kbd> Settings
     </div>
 
     <!-- ZOOM TOAST -->
@@ -624,6 +624,7 @@ function resetAll() {
 window.electronAPI.onScreenshotCaptured(b64 => addShot(b64));
 window.electronAPI.onScreenshotError(() => showPermError());
 window.electronAPI.onClearResult(() => resetAll());
+window.electronAPI.onTriggerAnalyze(() => analyze());
 window.electronAPI.onSettingsUpdated(s => {
   const hadKey = settings.apiKey;
   settings = { ...settings, ...s };

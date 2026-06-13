@@ -209,6 +209,9 @@ function registerShortcuts() {
   globalShortcut.register('CommandOrControl+Shift+R', () => {
     overlayWindow?.webContents.send('clear-result');
   });
+  globalShortcut.register('CommandOrControl+Shift+Return', () => {
+    overlayWindow?.webContents.send('trigger-analyze');
+  });
 
   // ── ARROW KEY POSITIONING — moves main overlay only ──
   const STEP = 50;
