@@ -445,34 +445,58 @@ async function init() {
 
 // ── SCREENSHOT ────────────────────────────────────────────────────────────────
 async function takeScreenshot() {
+  // Check permission first
+  const permission = await window.electronAPI.checkPermission();
+  if (permission !== 'granted') {
+    showPermissionError();
+    return;
+  }
+
   const btn = document.getElementById('captureBtn');
   btn.textContent = '⏳ Capturing...';
   btn.disabled = true;
 
-  // Small delay so overlay can hide before capture
-  await new Promise(r => setTimeout(r, 200));
   const base64 = await window.electronAPI.takeScreenshot();
 
   btn.textContent = '📸  Capture Screen  ⌘⇧S';
   btn.disabled = false;
 
   if (base64) {
-    screenshotBase64 = base64;
-    document.getElementById('ssImg').src = 'data:image/png;base64,' + base64;
-    document.getElementById('ssPreview').style.display = 'block';
-    document.getElementById('captureBtn').style.display = 'none';
+    applyScreenshot(base64);
   } else {
-    showError('Screenshot failed. Check Screen Recording permission in System Preferences.');
+    showPermissionError();
   }
 }
 
-// Listen for screenshot from global shortcut
-window.electronAPI.onScreenshotCaptured((base64) => {
+function applyScreenshot(base64) {
   screenshotBase64 = base64;
   document.getElementById('ssImg').src = 'data:image/png;base64,' + base64;
   document.getElementById('ssPreview').style.display = 'block';
   document.getElementById('captureBtn').style.display = 'none';
-});
+}
+
+function showPermissionError() {
+  document.getElementById('resultArea').innerHTML = `
+    <div class="error-msg" style="line-height:1.7">
+      <strong>📵 Screen Recording Permission Required</strong><br><br>
+      <strong>Fix in 3 steps:</strong><br>
+      1. Open <strong>System Preferences</strong> (Apple menu → System Preferences)<br>
+      2. Go to <strong>Privacy & Security → Screen Recording</strong><br>
+      3. Enable the toggle next to <strong>"Electron"</strong><br><br>
+      Then <strong>quit and restart</strong> the app with <code style="background:rgba(255,255,255,0.1);padding:1px 5px;border-radius:3px">npm start</code>
+      <br><br>
+      <button onclick="window.electronAPI.requestPermission()"
+        style="background:var(--accent);border:none;color:#fff;padding:5px 12px;border-radius:6px;font-size:11px;cursor:pointer;font-weight:600">
+        Open System Preferences →
+      </button>
+    </div>`;
+}
+
+// Listen for screenshot from global shortcut (⌘⇧S)
+window.electronAPI.onScreenshotCaptured((base64) => applyScreenshot(base64));
+
+// Listen for screenshot error from global shortcut
+window.electronAPI.onScreenshotError(() => showPermissionError());
 
 // Listen for clear from global shortcut
 window.electronAPI.onClearResult(() => clearResult());

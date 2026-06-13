@@ -1,8 +1,9 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, desktopCapturer, systemPreferences, dialog } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, desktopCapturer, systemPreferences, dialog, shell } = require('electron');
 const path = require('path');
+const { execSync, exec } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 
-// Disable hardware acceleration issues on some systems
 app.disableHardwareAcceleration();
 
 let overlayWindow = null;
@@ -10,7 +11,6 @@ let controlWindow = null;
 let isVisible = true;
 let store = null;
 
-// Lazy load electron-store (ESM compat)
 async function getStore() {
   if (!store) {
     const { default: Store } = await import('electron-store');
@@ -19,7 +19,82 @@ async function getStore() {
   return store;
 }
 
-// ─── CREATE INVISIBLE OVERLAY WINDOW ─────────────────────────────────────────
+// ─── MACOS SCREEN PERMISSION ─────────────────────────────────────────────────
+function hasScreenPermission() {
+  if (process.platform !== 'darwin') return true;
+  const status = systemPreferences.getMediaAccessStatus('screen');
+  return status === 'granted';
+}
+
+function requestScreenPermission() {
+  // Calling getSources triggers the macOS permission prompt
+  desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
+    .catch(() => {});
+
+  dialog.showMessageBox({
+    type: 'info',
+    title: 'Screen Recording Permission Required',
+    message: 'Interview Coder needs Screen Recording permission.',
+    detail: 'Go to:\nSystem Preferences → Privacy & Security → Screen Recording\n→ Enable "Electron" or "Interview Coder"\n\nThen QUIT and restart the app.',
+    buttons: ['Open System Preferences', 'Cancel'],
+    defaultId: 0,
+  }).then(({ response }) => {
+    if (response === 0) {
+      shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+    }
+  });
+}
+
+// ─── SCREENSHOT — tries 3 methods ────────────────────────────────────────────
+async function captureScreen() {
+  // Method 1: screencapture CLI (most reliable on macOS, bypasses Electron sandboxing)
+  if (process.platform === 'darwin') {
+    try {
+      const tmpPath = path.join(os.tmpdir(), `ic_${Date.now()}.png`);
+      execSync(`screencapture -x -t png "${tmpPath}"`, { timeout: 5000 });
+      if (fs.existsSync(tmpPath)) {
+        const data = fs.readFileSync(tmpPath);
+        fs.unlinkSync(tmpPath);
+        if (data.length > 5000) { // valid image, not blank
+          return data.toString('base64');
+        }
+      }
+    } catch (e) {
+      console.log('screencapture CLI failed:', e.message);
+    }
+  }
+
+  // Method 2: desktopCapturer (Electron built-in)
+  try {
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: { width: 1920, height: 1080 },
+    });
+
+    if (sources.length > 0) {
+      const img = sources[0].thumbnail;
+      const buf = img.toPNG();
+      if (buf.length > 5000) {
+        return buf.toString('base64');
+      }
+    }
+  } catch (e) {
+    console.log('desktopCapturer failed:', e.message);
+  }
+
+  // Method 3: screenshot-desktop npm package
+  try {
+    const screenshot = require('screenshot-desktop');
+    const imgBuffer = await screenshot({ format: 'png' });
+    return imgBuffer.toString('base64');
+  } catch (e) {
+    console.log('screenshot-desktop failed:', e.message);
+  }
+
+  return null;
+}
+
+// ─── WINDOWS ─────────────────────────────────────────────────────────────────
 function createOverlayWindow() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
 
@@ -35,7 +110,6 @@ function createOverlayWindow() {
     resizable: true,
     movable: true,
     hasShadow: false,
-    // ── KEY: hides from screen capture on macOS ──
     type: 'panel',
     webPreferences: {
       nodeIntegration: false,
@@ -44,28 +118,22 @@ function createOverlayWindow() {
     },
   });
 
-  // macOS: exclude from screen capture (won't show in Zoom, Meet, etc.)
   if (process.platform === 'darwin') {
     overlayWindow.setContentProtection(true);
-  }
-
-  // Windows: exclude from screen capture
-  if (process.platform === 'win32') {
-    overlayWindow.setThumbnailClip({ x: 0, y: 0, width: 0, height: 0 });
   }
 
   overlayWindow.loadFile('overlay.html');
   overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
   overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-
   overlayWindow.on('closed', () => { overlayWindow = null; });
 }
 
-// ─── CREATE CONTROL PANEL ────────────────────────────────────────────────────
 function createControlWindow() {
+  const { width } = screen.getPrimaryDisplay().workAreaSize;
+
   controlWindow = new BrowserWindow({
     width: 360,
-    height: 200,
+    height: 220,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -84,41 +152,15 @@ function createControlWindow() {
     controlWindow.setContentProtection(true);
   }
 
-  const { width } = screen.getPrimaryDisplay().workAreaSize;
   controlWindow.setPosition(width - 380, 20);
   controlWindow.loadFile('control.html');
   controlWindow.setAlwaysOnTop(true, 'screen-saver', 1);
   controlWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-
   controlWindow.on('closed', () => { controlWindow = null; });
 }
 
-// ─── SCREENSHOT VIA desktopCapturer ──────────────────────────────────────────
-async function captureScreen() {
-  try {
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width: 1920, height: 1080 },
-    });
-
-    if (!sources.length) return null;
-
-    // Get the primary screen source
-    const primary = sources[0];
-    const img = primary.thumbnail;
-
-    // Convert to base64 PNG
-    const base64 = img.toPNG().toString('base64');
-    return base64;
-  } catch (err) {
-    console.error('Screenshot failed:', err);
-    return null;
-  }
-}
-
-// ─── REGISTER GLOBAL SHORTCUTS ───────────────────────────────────────────────
+// ─── SHORTCUTS ───────────────────────────────────────────────────────────────
 function registerShortcuts() {
-  // Cmd+Shift+Space — toggle overlay visibility
   globalShortcut.register('CommandOrControl+Shift+Space', () => {
     if (!overlayWindow) return;
     isVisible = !isVisible;
@@ -131,30 +173,54 @@ function registerShortcuts() {
     }
   });
 
-  // Cmd+Shift+S — take screenshot and analyze
   globalShortcut.register('CommandOrControl+Shift+S', async () => {
+    // Hide overlay so it doesn't appear in screenshot
+    overlayWindow?.hide();
+    controlWindow?.hide();
+    await new Promise(r => setTimeout(r, 300));
+
     const base64 = await captureScreen();
-    if (base64 && overlayWindow) {
-      overlayWindow.webContents.send('screenshot-captured', base64);
-      overlayWindow.showInactive();
-      isVisible = true;
+
+    overlayWindow?.showInactive();
+    controlWindow?.showInactive();
+    isVisible = true;
+
+    if (base64) {
+      overlayWindow?.webContents.send('screenshot-captured', base64);
+    } else {
+      overlayWindow?.webContents.send('screenshot-error');
     }
   });
 
-  // Cmd+Shift+Q — quit
-  globalShortcut.register('CommandOrControl+Shift+Q', () => {
-    app.quit();
-  });
-
-  // Cmd+Shift+R — reset / clear response
+  globalShortcut.register('CommandOrControl+Shift+Q', () => app.quit());
   globalShortcut.register('CommandOrControl+Shift+R', () => {
     overlayWindow?.webContents.send('clear-result');
   });
 }
 
-// ─── IPC HANDLERS ────────────────────────────────────────────────────────────
+// ─── IPC ─────────────────────────────────────────────────────────────────────
 ipcMain.handle('take-screenshot', async () => {
-  return await captureScreen();
+  // Hide overlay briefly so it's not in the capture
+  overlayWindow?.hide();
+  controlWindow?.hide();
+  await new Promise(r => setTimeout(r, 350));
+
+  const base64 = await captureScreen();
+
+  overlayWindow?.showInactive();
+  controlWindow?.showInactive();
+  isVisible = true;
+
+  return base64;
+});
+
+ipcMain.handle('check-permission', () => {
+  if (process.platform !== 'darwin') return 'granted';
+  return systemPreferences.getMediaAccessStatus('screen');
+});
+
+ipcMain.handle('request-permission', () => {
+  requestScreenPermission();
 });
 
 ipcMain.handle('get-settings', async () => {
@@ -171,7 +237,6 @@ ipcMain.handle('get-settings', async () => {
 ipcMain.handle('save-settings', async (_, settings) => {
   const s = await getStore();
   Object.entries(settings).forEach(([k, v]) => s.set(k, v));
-  // Sync settings to overlay
   overlayWindow?.webContents.send('settings-updated', settings);
   return true;
 });
@@ -180,46 +245,30 @@ ipcMain.handle('set-opacity', (_, value) => {
   overlayWindow?.setOpacity(value / 100);
 });
 
-ipcMain.on('close-overlay', () => {
-  overlayWindow?.hide();
-  isVisible = false;
-});
-
-ipcMain.on('open-overlay', () => {
-  overlayWindow?.showInactive();
-  isVisible = true;
-});
-
+ipcMain.on('close-overlay', () => { overlayWindow?.hide(); isVisible = false; });
+ipcMain.on('open-overlay', () => { overlayWindow?.showInactive(); isVisible = true; });
 ipcMain.on('quit-app', () => app.quit());
 
-ipcMain.on('resize-overlay', (_, { width, height }) => {
-  overlayWindow?.setSize(width, height, true);
-});
-
-// ─── APP LIFECYCLE ────────────────────────────────────────────────────────────
+// ─── LIFECYCLE ───────────────────────────────────────────────────────────────
 app.whenReady().then(async () => {
-  // On macOS, request screen recording permission
-  if (process.platform === 'darwin') {
-    const status = systemPreferences.getMediaAccessStatus('screen');
-    if (status !== 'granted') {
-      dialog.showMessageBox({
-        type: 'info',
-        title: 'Screen Permission Needed',
-        message: 'Interview Coder needs Screen Recording permission to capture problems.\n\nGo to: System Preferences → Privacy & Security → Screen Recording → enable Interview Coder',
-        buttons: ['OK'],
-      });
-    }
-  }
-
   createOverlayWindow();
   createControlWindow();
   registerShortcuts();
+
+  // Trigger permission prompt on macOS after a short delay
+  if (process.platform === 'darwin') {
+    setTimeout(() => {
+      const status = systemPreferences.getMediaAccessStatus('screen');
+      console.log('Screen recording permission:', status);
+      if (status !== 'granted') {
+        // Just calling getSources triggers the OS permission dialog
+        desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
+          .then(() => console.log('Permission prompt triggered'))
+          .catch(() => {});
+      }
+    }, 1500);
+  }
 });
 
-app.on('will-quit', () => {
-  globalShortcut.unregisterAll();
-});
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
