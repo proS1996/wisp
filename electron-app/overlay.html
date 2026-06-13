@@ -278,8 +278,19 @@
       <kbd>⌘⇧S</kbd> Screenshot &nbsp;·&nbsp;
       <kbd>⌘⇧Space</kbd> Toggle &nbsp;·&nbsp;
       <kbd>⌘⇧C</kbd> Settings &nbsp;·&nbsp;
-      <kbd>⌘⇧↑↓←→</kbd> Move
+      <kbd>⌘⇧↑↓←→</kbd> Move &nbsp;·&nbsp;
+      Pinch to zoom
     </div>
+
+    <!-- ZOOM TOAST -->
+    <div id="zoomToast" style="
+      position:fixed; bottom:36px; left:50%; transform:translateX(-50%) scale(0.8);
+      background:rgba(22,22,28,0.96); border:1px solid var(--border2);
+      border-radius:20px; padding:4px 14px; font-size:11px; font-weight:600;
+      color:var(--text); pointer-events:none; opacity:0;
+      transition:opacity .15s, transform .15s; z-index:999;
+      white-space:nowrap;
+    "></div>
 
   </div>
 </div>
@@ -314,6 +325,12 @@ async function init() {
   if (settings.language) activatePill('langGroup',    settings.language);
   if (settings.mode)     activatePill('modeGroup',    settings.mode);
   if (settings.opacity)  activatePill('opacityGroup', String(settings.opacity));
+
+  // Restore saved zoom
+  if (settings.zoom) {
+    zoom = settings.zoom;
+    document.querySelector('.content').style.zoom = zoom;
+  }
 
   if (settings.apiKey) {
     loadModels(settings.apiKey, settings.model);
@@ -613,6 +630,57 @@ window.electronAPI.onSettingsUpdated(s => {
   if (s.model)    activatePill('modelGroup', s.model);
   if (s.language) activatePill('langGroup',  s.language);
   if (s.apiKey && s.apiKey !== hadKey) loadModels(s.apiKey, settings.model);
+});
+
+// ── PINCH ZOOM ────────────────────────────────────────────────────────────────
+let zoom        = 1.0; // will be overridden by saved setting in init()
+const ZOOM_MIN  = 0.5;
+const ZOOM_MAX  = 2.0;
+const ZOOM_STEP = 0.004; // sensitivity
+
+let zoomToastTimer = null;
+
+function applyZoom(z) {
+  zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+  // Apply to the content area only (not the titlebar drag region)
+  document.querySelector('.content').style.zoom = zoom;
+  showZoomToast();
+  // Persist
+  window.electronAPI.saveSettings({ zoom });
+}
+
+function showZoomToast() {
+  const toast = document.getElementById('zoomToast');
+  toast.textContent = `${Math.round(zoom * 100)}%`;
+  toast.style.opacity = '1';
+  toast.style.transform = 'translateX(-50%) scale(1)';
+  clearTimeout(zoomToastTimer);
+  zoomToastTimer = setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(-50%) scale(0.8)';
+  }, 1000);
+}
+
+// macOS pinch → browser fires wheel event with ctrlKey=true
+window.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  // deltaY is negative when pinching out (zoom in), positive when pinching in (zoom out)
+  applyZoom(zoom - e.deltaY * ZOOM_STEP);
+}, { passive: false });
+
+// Double-tap Escape to reset zoom to 100%
+let escTapTimer = null;
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (escTapTimer) {
+      clearTimeout(escTapTimer);
+      escTapTimer = null;
+      applyZoom(1.0); // double-tap = reset
+    } else {
+      escTapTimer = setTimeout(() => { escTapTimer = null; }, 400);
+    }
+  }
 });
 
 init();
