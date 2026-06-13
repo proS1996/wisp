@@ -209,6 +209,7 @@ function registerShortcuts() {
   globalShortcut.register('CommandOrControl+Shift+Right', () => moveWindow(STEP, 0));
   globalShortcut.register('CommandOrControl+Shift+Up',    () => moveWindow(0, -STEP));
   globalShortcut.register('CommandOrControl+Shift+Down',  () => moveWindow(0, STEP));
+}
 
 // ─── IPC ─────────────────────────────────────────────────────────────────────
 ipcMain.handle('take-screenshot', async () => {
