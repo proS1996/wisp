@@ -601,6 +601,15 @@
   </div>
   <div class="topbar-right">
     <div class="api-input-wrap">
+      <label>Model</label>
+      <select id="modelSelect" style="background:none;border:none;outline:none;color:var(--text);font-size:12px;cursor:pointer;padding:0 2px;">
+        <option value="gemini-1.5-flash" style="background:#16161a">Flash 1.5 (Free)</option>
+        <option value="gemini-1.5-pro" style="background:#16161a">Pro 1.5</option>
+        <option value="gemini-2.0-flash" style="background:#16161a">Flash 2.0</option>
+        <option value="gemini-2.5-pro-preview-06-05" style="background:#16161a">Pro 2.5 (Latest)</option>
+      </select>
+    </div>
+    <div class="api-input-wrap">
       <label>Gemini API Key</label>
       <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off">
     </div>
@@ -676,7 +685,7 @@
     <div class="panel-header">
       <span class="panel-title">AI Response</span>
       <div style="display:flex; gap:8px; align-items:center;">
-        <span id="modelTag" class="badge badge-accent" style="display:none;">gemini-1.5-flash</span>
+        <span id="modelTag" class="badge badge-accent" style="display:none;"></span>
         <button class="btn btn-sm" onclick="clearResult()" id="clearBtn" style="display:none;">Clear</button>
       </div>
     </div>
@@ -804,6 +813,7 @@ async function analyze() {
 
   const lang = document.querySelector('input[name="lang"]:checked').value;
   const style = document.querySelector('input[name="style"]:checked').value;
+  const model = document.getElementById('modelSelect').value;
 
   let userContent = [];
 
@@ -823,7 +833,7 @@ async function analyze() {
 
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -844,6 +854,7 @@ async function analyze() {
     const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     renderResult(raw, lang, style);
     document.getElementById('statusBadge').textContent = 'Done';
+    document.getElementById('modelTag').textContent = model;
     document.getElementById('modelTag').style.display = '';
     document.getElementById('clearBtn').style.display = '';
 
@@ -973,10 +984,11 @@ function copyCode(btn) {
 }
 
 function showThinking() {
+  const model = document.getElementById('modelSelect').value;
   const area = document.getElementById('responseArea');
   area.innerHTML = `<div class="thinking">
     <div class="thinking-dots"><span></span><span></span><span></span></div>
-    Analyzing with Gemini 1.5 Flash...
+    Analyzing with ${model}...
   </div>`;
 }
 
