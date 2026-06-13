@@ -641,12 +641,10 @@ async function loadModels(apiKey, savedModel) {
   group.innerHTML = '<span style="font-size:10px;color:var(--muted);font-style:italic">Fetching models…</span>';
 
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}&pageSize=50`
-    );
-    const data = await res.json();
+    // Use main process fetch via IPC — renderer is sandboxed on some systems
+    const data = await window.electronAPI.fetchModels(apiKey);
 
-    if (data.error || !data.models) {
+    if (!data || data.error || !data.models) {
       renderModelPills(DEFAULT_MODELS, savedModel);
       return;
     }
@@ -713,9 +711,6 @@ function renderModelPills(models, savedModel) {
 let screenshots = []; // array of base64 strings
 
 async function takeScreenshot() {
-  const permission = await window.electronAPI.checkPermission();
-  if (permission !== 'granted') { showPermissionError(); return; }
-
   const btn = document.getElementById('captureBtn');
   const addBtn = document.getElementById('ssAddBtn');
   if (btn) { btn.textContent = '⏳ Capturing...'; btn.disabled = true; }
@@ -729,7 +724,13 @@ async function takeScreenshot() {
   if (base64) {
     addScreenshot(base64);
   } else {
-    showPermissionError();
+    // Only show permission error if permission is actually denied
+    const perm = await window.electronAPI.checkPermission();
+    if (perm !== 'granted') {
+      showPermissionError();
+    } else {
+      showError('Screenshot failed. Try pressing ⌘⇧S instead.');
+    }
   }
 }
 
@@ -856,27 +857,12 @@ async function analyze() {
 
   try {
     const prompt = buildPrompt(lang, mode, count);
-
-    // Build parts: all screenshots first, then prompt text
     const imageParts = screenshots.map(b64 => ({
       inlineData: { mimeType: 'image/png', data: b64 }
     }));
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [...imageParts, { text: prompt }]
-          }],
-          generationConfig: { temperature: 0.2, maxOutputTokens: 2048 }
-        })
-      }
-    );
-
-    const data = await res.json();
+    // Use main process IPC — renderer fetch is blocked by Electron network restrictions
+    const data = await window.electronAPI.analyzeImage({ apiKey, model, imageParts, prompt });
 
     if (data.error) {
       const code = data.error.code;

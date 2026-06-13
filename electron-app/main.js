@@ -226,18 +226,43 @@ function registerShortcuts() {
 
 // ─── IPC ─────────────────────────────────────────────────────────────────────
 ipcMain.handle('take-screenshot', async () => {
-  // Hide overlay briefly so it's not in the capture
+  const overlayWasVisible = overlayWindow?.isVisible();
+  const controlWasVisible = controlWindow?.isVisible();
+
   overlayWindow?.hide();
   controlWindow?.hide();
   await new Promise(r => setTimeout(r, 350));
 
   const base64 = await captureScreen();
 
-  overlayWindow?.showInactive();
-  controlWindow?.showInactive();
-  isVisible = true;
+  if (overlayWasVisible) { overlayWindow?.showInactive(); isVisible = true; }
+  if (controlWasVisible) { controlWindow?.showInactive(); }
 
   return base64;
+});
+
+ipcMain.handle('fetch-models', async (_, apiKey) => {
+  // Run in main process — has full network access unlike renderer
+  try {
+    const { net } = require('electron');
+    const request = net.request(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}&pageSize=50`
+    );
+    return await new Promise((resolve, reject) => {
+      let body = '';
+      request.on('response', (response) => {
+        response.on('data', (chunk) => { body += chunk.toString(); });
+        response.on('end', () => {
+          try { resolve(JSON.parse(body)); }
+          catch { resolve(null); }
+        });
+      });
+      request.on('error', () => resolve(null));
+      request.end();
+    });
+  } catch (e) {
+    return null;
+  }
 });
 
 ipcMain.handle('check-permission', () => {
@@ -265,6 +290,38 @@ ipcMain.handle('save-settings', async (_, settings) => {
   Object.entries(settings).forEach(([k, v]) => s.set(k, v));
   overlayWindow?.webContents.send('settings-updated', settings);
   return true;
+});
+
+ipcMain.handle('analyze-image', async (_, { apiKey, model, imageParts, prompt }) => {
+  try {
+    const { net } = require('electron');
+    const body = JSON.stringify({
+      contents: [{ parts: [...imageParts, { text: prompt }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 2048 }
+    });
+
+    const request = net.request({
+      method: 'POST',
+      url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      headers: { 'Content-Type': 'application/json' }
+    });
+
+    return await new Promise((resolve) => {
+      let responseBody = '';
+      request.on('response', (response) => {
+        response.on('data', (chunk) => { responseBody += chunk.toString(); });
+        response.on('end', () => {
+          try { resolve(JSON.parse(responseBody)); }
+          catch { resolve({ error: { code: 500, message: 'Failed to parse response' } }); }
+        });
+      });
+      request.on('error', (err) => resolve({ error: { code: 0, message: err.message } }));
+      request.write(body);
+      request.end();
+    });
+  } catch (e) {
+    return { error: { code: 0, message: e.message } };
+  }
 });
 
 ipcMain.handle('set-opacity', (_, value) => {
