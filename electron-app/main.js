@@ -161,29 +161,42 @@ function createControlWindow() {
 
 // ─── SHORTCUTS ───────────────────────────────────────────────────────────────
 function registerShortcuts() {
+
+  // ⌘⇧Space — toggle main overlay (model/lang/mode panel)
   globalShortcut.register('CommandOrControl+Shift+Space', () => {
     if (!overlayWindow) return;
-    isVisible = !isVisible;
-    if (isVisible) {
-      overlayWindow.showInactive();
-      controlWindow?.showInactive();
-    } else {
+    if (overlayWindow.isVisible()) {
       overlayWindow.hide();
-      controlWindow?.hide();
+      isVisible = false;
+    } else {
+      overlayWindow.showInactive();
+      isVisible = true;
     }
   });
 
+  // ⌘⇧C — toggle settings/control panel (API key panel) separately
+  globalShortcut.register('CommandOrControl+Shift+C', () => {
+    if (!controlWindow) return;
+    if (controlWindow.isVisible()) {
+      controlWindow.hide();
+    } else {
+      controlWindow.showInactive();
+    }
+  });
+
+  // ⌘⇧S — screenshot (hides both briefly, then only restores overlay)
   globalShortcut.register('CommandOrControl+Shift+S', async () => {
-    // Hide overlay so it doesn't appear in screenshot
+    const overlayWasVisible = overlayWindow?.isVisible();
+    const controlWasVisible = controlWindow?.isVisible();
+
     overlayWindow?.hide();
     controlWindow?.hide();
     await new Promise(r => setTimeout(r, 300));
 
     const base64 = await captureScreen();
 
-    overlayWindow?.showInactive();
-    controlWindow?.showInactive();
-    isVisible = true;
+    if (overlayWasVisible) { overlayWindow?.showInactive(); isVisible = true; }
+    if (controlWasVisible) { controlWindow?.showInactive(); }
 
     if (base64) {
       overlayWindow?.webContents.send('screenshot-captured', base64);
@@ -197,7 +210,7 @@ function registerShortcuts() {
     overlayWindow?.webContents.send('clear-result');
   });
 
-  // ── ARROW KEY POSITIONING (Ctrl+Shift+Arrow) ──
+  // ── ARROW KEY POSITIONING — moves main overlay only ──
   const STEP = 50;
   const moveWindow = (dx, dy) => {
     if (!overlayWindow) return;
