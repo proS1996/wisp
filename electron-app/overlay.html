@@ -188,7 +188,7 @@
 
   /* ANALYZE BTN */
   .analyze-btn {
-    width: 100%;
+    flex: 1;
     padding: 9px;
     background: var(--accent);
     border: none;
@@ -198,13 +198,45 @@
     font-weight: 600;
     cursor: pointer;
     transition: all 0.15s;
-    margin-bottom: 12px;
     -webkit-app-region: no-drag;
     font-family: -apple-system, sans-serif;
   }
   .analyze-btn:hover { background: #8f84f9; }
   .analyze-btn:active { transform: scale(0.98); }
   .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-row {
+    display: flex;
+    gap: 7px;
+    margin-bottom: 12px;
+    -webkit-app-region: no-drag;
+  }
+
+  .reset-btn {
+    padding: 9px 13px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    -webkit-app-region: no-drag;
+    font-family: -apple-system, sans-serif;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.92);
+  }
+  .reset-btn.visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .reset-btn:hover { background: rgba(240,95,95,0.1); border-color: rgba(240,95,95,0.35); color: var(--danger); }
+  .reset-btn:active { transform: scale(0.96); }
 
   /* RESULT */
   .result-area { font-size: 12px; line-height: 1.65; }
@@ -461,9 +493,14 @@
     </div>
 
     <!-- ANALYZE -->
-    <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
-      ✨ Analyze Problem
-    </button>
+    <div class="btn-row">
+      <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
+        ✨ Analyze
+      </button>
+      <button class="reset-btn" id="resetBtn" onclick="resetAll()" title="Clear & start next question">
+        ↺ New Q
+      </button>
+    </div>
 
     <!-- RESULT -->
     <div class="result-area" id="resultArea"></div>
@@ -800,6 +837,7 @@ function renderResult(raw, lang) {
   }
 
   document.getElementById('resultArea').innerHTML = html;
+  showResetBtn();
 }
 
 function parseSections(text) {
@@ -850,11 +888,37 @@ function showThinking(model) {
 
 function showError(msg) {
   document.getElementById('resultArea').innerHTML = `<div class="error-msg">⚠ ${msg}</div>`;
+  showResetBtn();
+}
+
+function showResetBtn() {
+  document.getElementById('resetBtn').classList.add('visible');
+}
+
+function hideResetBtn() {
+  document.getElementById('resetBtn').classList.remove('visible');
+}
+
+function resetAll() {
+  // Clear result with a quick flash animation
+  const resultArea = document.getElementById('resultArea');
+  resultArea.style.transition = 'opacity 0.15s';
+  resultArea.style.opacity = '0';
+  setTimeout(() => {
+    resultArea.innerHTML = '';
+    resultArea.style.opacity = '1';
+    resultArea.style.transition = '';
+  }, 150);
+
+  clearScreenshot();
+  hideResetBtn();
+
+  // Re-enable analyze button in case it was stuck
+  document.getElementById('analyzeBtn').disabled = false;
 }
 
 function clearResult() {
-  document.getElementById('resultArea').innerHTML = '';
-  clearScreenshot();
+  resetAll();
 }
 
 init();
