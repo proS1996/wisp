@@ -422,6 +422,100 @@
     color: var(--text);
   }
 
+  /* MULTI-SCREENSHOT STRIP */
+  .ss-strip {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 9px;
+    padding: 7px 8px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    -webkit-app-region: no-drag;
+  }
+
+  .ss-thumbs {
+    display: flex;
+    gap: 6px;
+    flex: 1;
+    flex-wrap: wrap;
+  }
+
+  .ss-thumb {
+    position: relative;
+    width: 54px;
+    height: 40px;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1.5px solid var(--border2);
+    flex-shrink: 0;
+    cursor: default;
+    transition: border-color 0.15s;
+  }
+  .ss-thumb:hover { border-color: var(--accent); }
+
+  .ss-thumb img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+    background: #000;
+  }
+
+  .ss-thumb-num {
+    position: absolute;
+    top: 2px; left: 3px;
+    font-size: 8px;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(0,0,0,0.55);
+    border-radius: 3px;
+    padding: 0 3px;
+    line-height: 14px;
+  }
+
+  .ss-thumb-del {
+    position: absolute;
+    top: 2px; right: 2px;
+    width: 14px; height: 14px;
+    border-radius: 3px;
+    background: rgba(240,95,95,0.85);
+    border: none;
+    color: #fff;
+    font-size: 9px;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    -webkit-app-region: no-drag;
+  }
+  .ss-thumb:hover .ss-thumb-del { display: flex; }
+
+  .ss-add-btn {
+    flex-shrink: 0;
+    padding: 5px 9px;
+    background: var(--surface3);
+    border: 1px dashed var(--border2);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    -webkit-app-region: no-drag;
+    font-family: -apple-system, sans-serif;
+    white-space: nowrap;
+  }
+  .ss-add-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .ss-count {
+    font-size: 9px;
+    color: var(--muted);
+    text-align: right;
+    margin-top: 2px;
+  }
+
   ::-webkit-scrollbar { width: 4px; }
   ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
 </style>
@@ -444,12 +538,16 @@
   <!-- CONTENT -->
   <div class="content">
 
-    <!-- SCREENSHOT -->
+    <!-- SCREENSHOT — multi-screenshot queue -->
     <div class="screenshot-section">
-      <div class="screenshot-preview" id="ssPreview">
-        <img id="ssImg" src="" alt="Screenshot">
-        <button class="clear-ss" onclick="clearScreenshot()">✕</button>
+      <!-- Thumbnail strip (shown when screenshots added) -->
+      <div class="ss-strip" id="ssStrip" style="display:none">
+        <div class="ss-thumbs" id="ssThumbs"></div>
+        <button class="ss-add-btn" id="ssAddBtn" onclick="takeScreenshot()" title="Add another screenshot">
+          + Add &nbsp;<kbd>⌘⇧S</kbd>
+        </button>
       </div>
+      <!-- Empty state capture button -->
       <button class="capture-btn" id="captureBtn" onclick="takeScreenshot()">
         📸 &nbsp;Capture Screen &nbsp;<kbd>⌘⇧S</kbd>
       </button>
@@ -513,7 +611,7 @@
 </div>
 
 <script>
-let screenshotBase64 = null;
+let screenshots = []; // queue of base64 strings (multi-screenshot support)
 let settings = {};
 
 // ── INIT ─────────────────────────────────────────────────────────────────────
@@ -611,81 +709,103 @@ function renderModelPills(models, savedModel) {
   });
 }
 
-// ── SCREENSHOT ────────────────────────────────────────────────────────────────
+// ── SCREENSHOT QUEUE ──────────────────────────────────────────────────────────
+let screenshots = []; // array of base64 strings
+
 async function takeScreenshot() {
-  // Check permission first
   const permission = await window.electronAPI.checkPermission();
-  if (permission !== 'granted') {
-    showPermissionError();
-    return;
-  }
+  if (permission !== 'granted') { showPermissionError(); return; }
 
   const btn = document.getElementById('captureBtn');
-  btn.textContent = '⏳ Capturing...';
-  btn.disabled = true;
+  const addBtn = document.getElementById('ssAddBtn');
+  if (btn) { btn.textContent = '⏳ Capturing...'; btn.disabled = true; }
+  if (addBtn) { addBtn.textContent = '⏳...'; addBtn.disabled = true; }
 
   const base64 = await window.electronAPI.takeScreenshot();
 
-  btn.textContent = '📸  Capture Screen  ⌘⇧S';
-  btn.disabled = false;
+  if (btn) { btn.textContent = '📸  Capture Screen  ⌘⇧S'; btn.disabled = false; }
+  if (addBtn) { addBtn.textContent = '+ Add  ⌘⇧S'; addBtn.disabled = false; }
 
   if (base64) {
-    applyScreenshot(base64);
+    addScreenshot(base64);
   } else {
     showPermissionError();
   }
 }
 
-function applyScreenshot(base64) {
-  screenshotBase64 = base64;
-  document.getElementById('ssImg').src = 'data:image/png;base64,' + base64;
-  document.getElementById('ssPreview').style.display = 'block';
+function addScreenshot(base64) {
+  screenshots.push(base64);
+  renderThumbs();
+  // Show strip, hide big capture button
+  document.getElementById('ssStrip').style.display = 'flex';
   document.getElementById('captureBtn').style.display = 'none';
+}
+
+function removeScreenshot(idx) {
+  screenshots.splice(idx, 1);
+  if (screenshots.length === 0) {
+    document.getElementById('ssStrip').style.display = 'none';
+    document.getElementById('captureBtn').style.display = 'block';
+  } else {
+    renderThumbs();
+  }
+}
+
+function renderThumbs() {
+  const container = document.getElementById('ssThumbs');
+  container.innerHTML = '';
+  screenshots.forEach((b64, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'ss-thumb';
+    wrap.innerHTML = `
+      <img src="data:image/png;base64,${b64}" alt="Screenshot ${i+1}">
+      <span class="ss-thumb-num">${i + 1}</span>
+      <button class="ss-thumb-del" onclick="removeScreenshot(${i})" title="Remove">✕</button>
+    `;
+    container.appendChild(wrap);
+  });
+}
+
+function applyScreenshot(base64) {
+  // Called from global shortcut — always adds to queue
+  addScreenshot(base64);
+}
+
+function clearScreenshot() {
+  screenshots = [];
+  document.getElementById('ssStrip').style.display = 'none';
+  document.getElementById('captureBtn').style.display = 'block';
+  document.getElementById('ssThumbs').innerHTML = '';
 }
 
 function showPermissionError() {
   document.getElementById('resultArea').innerHTML = `
     <div class="error-msg" style="line-height:1.7">
       <strong>📵 Screen Recording Permission Required</strong><br><br>
-      <strong>Fix in 3 steps:</strong><br>
-      1. Open <strong>System Preferences</strong> (Apple menu → System Preferences)<br>
-      2. Go to <strong>Privacy & Security → Screen Recording</strong><br>
-      3. Enable the toggle next to <strong>"Electron"</strong><br><br>
-      Then <strong>quit and restart</strong> the app with <code style="background:rgba(255,255,255,0.1);padding:1px 5px;border-radius:3px">npm start</code>
-      <br><br>
+      1. Apple Menu → <strong>System Preferences</strong><br>
+      2. <strong>Privacy & Security → Screen Recording</strong><br>
+      3. Enable <strong>"Electron"</strong> → quit &amp; restart<br><br>
       <button onclick="window.electronAPI.requestPermission()"
         style="background:var(--accent);border:none;color:#fff;padding:5px 12px;border-radius:6px;font-size:11px;cursor:pointer;font-weight:600">
         Open System Preferences →
       </button>
     </div>`;
+  showResetBtn();
 }
 
-// Listen for screenshot from global shortcut (⌘⇧S)
+// Global shortcut events
 window.electronAPI.onScreenshotCaptured((base64) => applyScreenshot(base64));
-
-// Listen for screenshot error from global shortcut
 window.electronAPI.onScreenshotError(() => showPermissionError());
+window.electronAPI.onClearResult(() => resetAll());
 
-// Listen for clear from global shortcut
-window.electronAPI.onClearResult(() => clearResult());
-
-// Listen for settings updates from control panel
+// Settings sync
 window.electronAPI.onSettingsUpdated((s) => {
   const hadKey = settings.apiKey;
   settings = { ...settings, ...s };
   if (s.model) activatePillByVal('modelGroup', s.model);
   if (s.language) activatePillByVal('langGroup', s.language);
-  // If API key just set, reload models from Google
-  if (s.apiKey && s.apiKey !== hadKey) {
-    loadModels(s.apiKey, settings.model);
-  }
+  if (s.apiKey && s.apiKey !== hadKey) loadModels(s.apiKey, settings.model);
 });
-
-function clearScreenshot() {
-  screenshotBase64 = null;
-  document.getElementById('ssPreview').style.display = 'none';
-  document.getElementById('captureBtn').style.display = 'block';
-}
 
 // ── PILL HELPERS ─────────────────────────────────────────────────────────────
 function setPill(groupId, btn) {
@@ -719,22 +839,29 @@ async function analyze() {
     showError('No API key set. Open Settings (control panel) to add your Gemini key.');
     return;
   }
-  if (!screenshotBase64) {
+  if (screenshots.length === 0) {
     showError('No screenshot captured. Press ⌘⇧S or click Capture.');
     return;
   }
 
-  const model = getPillVal('modelGroup') || 'gemini-2.5-flash-preview-05-20';
+  const model = getPillVal('modelGroup') || 'gemini-2.0-flash';
   const lang  = getPillVal('langGroup')  || 'Python';
   const mode  = getPillVal('modeGroup')  || 'full';
 
   window.electronAPI.saveSettings({ model, language: lang, mode });
 
-  showThinking(model);
+  const count = screenshots.length;
+  showThinking(model, count);
   document.getElementById('analyzeBtn').disabled = true;
 
   try {
-    const prompt = buildPrompt(lang, mode);
+    const prompt = buildPrompt(lang, mode, count);
+
+    // Build parts: all screenshots first, then prompt text
+    const imageParts = screenshots.map(b64 => ({
+      inlineData: { mimeType: 'image/png', data: b64 }
+    }));
+
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
       {
@@ -742,10 +869,7 @@ async function analyze() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{
-            parts: [
-              { inlineData: { mimeType: 'image/png', data: screenshotBase64 } },
-              { text: prompt }
-            ]
+            parts: [...imageParts, { text: prompt }]
           }],
           generationConfig: { temperature: 0.2, maxOutputTokens: 2048 }
         })
@@ -782,21 +906,34 @@ async function analyze() {
   }
 }
 
-function buildPrompt(lang, mode) {
+function buildPrompt(lang, mode, count = 1) {
+  const imgNote = count > 1
+    ? `I'm sending you ${count} screenshots that together show the full problem. Read all of them as one complete question.\n\n`
+    : '';
+
   if (mode === 'hints') {
-    return `This is a coding interview problem screenshot. Give:
+    return `${imgNote}This is a coding interview problem. Give:
 1. PATTERN: The core algorithm/data structure (1 sentence)
 2. HINTS: 3 progressive hints without revealing full solution
 3. COMPLEXITY: Optimal time and space complexity
 Use ${lang}. Be concise.`;
   }
-  return `This is a coding interview problem screenshot. Provide:
+  return `${imgNote}This is a coding interview problem. Provide:
 1. UNDERSTANDING: What's being asked (2 sentences)
 2. APPROACH: Optimal algorithm and why
 3. SOLUTION: Clean, commented ${lang} code
 4. COMPLEXITY: Time and space complexity
 5. EDGE CASES: 2-3 key edge cases
 Be concise. Write production-quality code.`;
+}
+
+function showThinking(model, count = 1) {
+  const note = count > 1 ? ` · ${count} screenshots` : '';
+  document.getElementById('resultArea').innerHTML = `
+    <div class="thinking">
+      <div class="dots"><span></span><span></span><span></span></div>
+      Analyzing with ${model}${note}...
+    </div>`;
 }
 
 // ── RENDER ────────────────────────────────────────────────────────────────────
@@ -878,13 +1015,6 @@ function copyCode(btn) {
   setTimeout(() => btn.textContent = 'Copy', 1500);
 }
 
-function showThinking(model) {
-  document.getElementById('resultArea').innerHTML = `
-    <div class="thinking">
-      <div class="dots"><span></span><span></span><span></span></div>
-      Analyzing with ${model}...
-    </div>`;
-}
 
 function showError(msg) {
   document.getElementById('resultArea').innerHTML = `<div class="error-msg">⚠ ${msg}</div>`;
