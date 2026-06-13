@@ -196,7 +196,19 @@ function registerShortcuts() {
   globalShortcut.register('CommandOrControl+Shift+R', () => {
     overlayWindow?.webContents.send('clear-result');
   });
-}
+
+  // ── ARROW KEY POSITIONING (Ctrl+Shift+Arrow) ──
+  const STEP = 50;
+  const moveWindow = (dx, dy) => {
+    if (!overlayWindow) return;
+    const [x, y] = overlayWindow.getPosition();
+    overlayWindow.setPosition(x + dx, y + dy, true);
+  };
+
+  globalShortcut.register('CommandOrControl+Shift+Left',  () => moveWindow(-STEP, 0));
+  globalShortcut.register('CommandOrControl+Shift+Right', () => moveWindow(STEP, 0));
+  globalShortcut.register('CommandOrControl+Shift+Up',    () => moveWindow(0, -STEP));
+  globalShortcut.register('CommandOrControl+Shift+Down',  () => moveWindow(0, STEP));
 
 // ─── IPC ─────────────────────────────────────────────────────────────────────
 ipcMain.handle('take-screenshot', async () => {

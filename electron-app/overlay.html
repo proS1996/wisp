@@ -331,6 +331,55 @@
     font-family: -apple-system, sans-serif;
   }
 
+  /* CUSTOM PILL SETTINGS — no native OS widgets, won't show in screen share */
+  .settings-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+    -webkit-app-region: no-drag;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .setting-label {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    width: 46px;
+    flex-shrink: 0;
+  }
+
+  .pill-group {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    font-size: 10px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    -webkit-app-region: no-drag;
+    font-family: -apple-system, sans-serif;
+    white-space: nowrap;
+  }
+
+  .pill:hover { color: var(--text); border-color: rgba(255,255,255,0.25); }
+  .pill.active { background: rgba(124,111,247,0.2); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
   kbd {
     background: var(--surface2);
     border: 1px solid var(--border2);
@@ -374,44 +423,43 @@
       </button>
     </div>
 
-    <!-- SETTINGS -->
-    <div class="settings-row">
-      <div class="select-wrap">
-        <label>Model</label>
-        <select id="modelSel">
-          <option value="gemini-2.5-pro-preview-06-05">Pro 2.5</option>
-          <option value="gemini-2.0-flash">Flash 2.0</option>
-          <option value="gemini-1.5-pro">Pro 1.5</option>
-          <option value="gemini-1.5-flash">Flash 1.5</option>
-        </select>
+    <!-- SETTINGS — custom pills, no native OS widgets (won't show in screen share) -->
+    <div class="settings-group">
+      <div class="setting-row">
+        <span class="setting-label">Model</span>
+        <div class="pill-group" id="modelGroup">
+          <button class="pill active" data-val="gemini-2.5-pro-preview-06-05" onclick="setPill('modelGroup',this)">Pro 2.5</button>
+          <button class="pill" data-val="gemini-2.0-flash" onclick="setPill('modelGroup',this)">Flash 2.0</button>
+          <button class="pill" data-val="gemini-1.5-pro" onclick="setPill('modelGroup',this)">Pro 1.5</button>
+          <button class="pill" data-val="gemini-1.5-flash" onclick="setPill('modelGroup',this)">Flash 1.5</button>
+        </div>
       </div>
-      <div class="select-wrap">
-        <label>Language</label>
-        <select id="langSel">
-          <option>Python</option>
-          <option>JavaScript</option>
-          <option>Java</option>
-          <option>C++</option>
-          <option>Go</option>
-          <option>TypeScript</option>
-        </select>
+      <div class="setting-row">
+        <span class="setting-label">Lang</span>
+        <div class="pill-group" id="langGroup">
+          <button class="pill active" data-val="Python" onclick="setPill('langGroup',this)">Python</button>
+          <button class="pill" data-val="JavaScript" onclick="setPill('langGroup',this)">JS</button>
+          <button class="pill" data-val="Java" onclick="setPill('langGroup',this)">Java</button>
+          <button class="pill" data-val="C++" onclick="setPill('langGroup',this)">C++</button>
+          <button class="pill" data-val="Go" onclick="setPill('langGroup',this)">Go</button>
+        </div>
       </div>
-      <div class="select-wrap">
-        <label>Mode</label>
-        <select id="modeSel">
-          <option value="full">Full Solution</option>
-          <option value="hints">Hints Only</option>
-        </select>
+      <div class="setting-row">
+        <span class="setting-label">Mode</span>
+        <div class="pill-group" id="modeGroup">
+          <button class="pill active" data-val="full" onclick="setPill('modeGroup',this)">Full Solution</button>
+          <button class="pill" data-val="hints" onclick="setPill('modeGroup',this)">Hints Only</button>
+        </div>
       </div>
-      <div class="select-wrap">
-        <label>Opacity</label>
-        <select id="opacitySel" onchange="setOpacity(this.value)">
-          <option value="100">100%</option>
-          <option value="90" selected>90%</option>
-          <option value="75">75%</option>
-          <option value="60">60%</option>
-          <option value="40">40%</option>
-        </select>
+      <div class="setting-row">
+        <span class="setting-label">Opacity</span>
+        <div class="pill-group" id="opacityGroup">
+          <button class="pill" data-val="100" onclick="setPill('opacityGroup',this);setOpacity(100)">100%</button>
+          <button class="pill active" data-val="90" onclick="setPill('opacityGroup',this);setOpacity(90)">90%</button>
+          <button class="pill" data-val="75" onclick="setPill('opacityGroup',this);setOpacity(75)">75%</button>
+          <button class="pill" data-val="60" onclick="setPill('opacityGroup',this);setOpacity(60)">60%</button>
+          <button class="pill" data-val="40" onclick="setPill('opacityGroup',this);setOpacity(40)">40%</button>
+        </div>
       </div>
     </div>
 
@@ -425,7 +473,7 @@
 
     <!-- SHORTCUTS -->
     <div class="shortcut-hint">
-      <kbd>⌘⇧S</kbd> Screenshot &nbsp;·&nbsp; <kbd>⌘⇧Space</kbd> Toggle &nbsp;·&nbsp; <kbd>⌘⇧R</kbd> Reset
+      <kbd>⌘⇧S</kbd> Screenshot &nbsp;·&nbsp; <kbd>⌘⇧Space</kbd> Toggle &nbsp;·&nbsp; <kbd>⌘⇧↑↓←→</kbd> Move
     </div>
   </div>
 </div>
@@ -437,10 +485,10 @@ let settings = {};
 // ── INIT ─────────────────────────────────────────────────────────────────────
 async function init() {
   settings = await window.electronAPI.getSettings();
-  if (settings.model) document.getElementById('modelSel').value = settings.model;
-  if (settings.language) document.getElementById('langSel').value = settings.language;
-  if (settings.mode) document.getElementById('modeSel').value = settings.mode;
-  if (settings.opacity) document.getElementById('opacitySel').value = settings.opacity;
+  if (settings.model) activatePillByVal('modelGroup', settings.model);
+  if (settings.language) activatePillByVal('langGroup', settings.language);
+  if (settings.mode) activatePillByVal('modeGroup', settings.mode);
+  if (settings.opacity) activatePillByVal('opacityGroup', String(settings.opacity));
 }
 
 // ── SCREENSHOT ────────────────────────────────────────────────────────────────
@@ -504,14 +552,33 @@ window.electronAPI.onClearResult(() => clearResult());
 // Listen for settings updates from control panel
 window.electronAPI.onSettingsUpdated((s) => {
   settings = { ...settings, ...s };
-  if (s.model) document.getElementById('modelSel').value = s.model;
-  if (s.language) document.getElementById('langSel').value = s.language;
+  if (s.model) activatePillByVal('modelGroup', s.model);
+  if (s.language) activatePillByVal('langGroup', s.language);
 });
 
 function clearScreenshot() {
   screenshotBase64 = null;
   document.getElementById('ssPreview').style.display = 'none';
   document.getElementById('captureBtn').style.display = 'block';
+}
+
+// ── PILL HELPERS ─────────────────────────────────────────────────────────────
+function setPill(groupId, btn) {
+  document.querySelectorAll(`#${groupId} .pill`).forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function activatePillByVal(groupId, val) {
+  const group = document.getElementById(groupId);
+  if (!group) return;
+  group.querySelectorAll('.pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.val === val);
+  });
+}
+
+function getPillVal(groupId) {
+  const active = document.querySelector(`#${groupId} .pill.active`);
+  return active ? active.dataset.val : null;
 }
 
 // ── OPACITY ───────────────────────────────────────────────────────────────────
@@ -532,11 +599,10 @@ async function analyze() {
     return;
   }
 
-  const model = document.getElementById('modelSel').value;
-  const lang = document.getElementById('langSel').value;
-  const mode = document.getElementById('modeSel').value;
+  const model = getPillVal('modelGroup') || 'gemini-2.5-pro-preview-06-05';
+  const lang  = getPillVal('langGroup')  || 'Python';
+  const mode  = getPillVal('modeGroup')  || 'full';
 
-  // Save prefs
   window.electronAPI.saveSettings({ model, language: lang, mode });
 
   showThinking(model);
