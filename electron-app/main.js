@@ -240,7 +240,7 @@ ipcMain.handle('get-settings', async () => {
   const s = await getStore();
   return {
     apiKey: s.get('apiKey', ''),
-    model: s.get('model', 'gemini-2.5-flash-preview-05-20'),
+    model: s.get('model', 'gemini-2.0-flash'),
     language: s.get('language', 'Python'),
     mode: s.get('mode', 'full'),
     opacity: s.get('opacity', 95),

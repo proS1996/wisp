@@ -428,10 +428,7 @@
       <div class="setting-row">
         <span class="setting-label">Model</span>
         <div class="pill-group" id="modelGroup">
-          <button class="pill active" data-val="gemini-2.5-flash-preview-05-20" onclick="setPill('modelGroup',this)">2.5 Flash ⚡</button>
-          <button class="pill" data-val="gemini-2.0-flash" onclick="setPill('modelGroup',this)">2.0 Flash</button>
-          <button class="pill" data-val="gemini-1.5-flash" onclick="setPill('modelGroup',this)">1.5 Flash</button>
-          <button class="pill" data-val="gemini-2.5-pro" onclick="setPill('modelGroup',this)">2.5 Pro 🔑</button>
+          <span style="font-size:10px;color:var(--muted);font-style:italic">Loading models…</span>
         </div>
       </div>
       <div class="setting-row">
@@ -485,10 +482,96 @@ let settings = {};
 // ── INIT ─────────────────────────────────────────────────────────────────────
 async function init() {
   settings = await window.electronAPI.getSettings();
-  if (settings.model) activatePillByVal('modelGroup', settings.model);
   if (settings.language) activatePillByVal('langGroup', settings.language);
   if (settings.mode) activatePillByVal('modeGroup', settings.mode);
   if (settings.opacity) activatePillByVal('opacityGroup', String(settings.opacity));
+
+  // Load models from API if key is available, else use safe defaults
+  if (settings.apiKey) {
+    await loadModels(settings.apiKey, settings.model);
+  } else {
+    renderModelPills(DEFAULT_MODELS, settings.model);
+  }
+}
+
+// Models that DEFINITELY support generateContent + vision
+const DEFAULT_MODELS = [
+  { id: 'gemini-2.0-flash',       label: '2.0 Flash' },
+  { id: 'gemini-1.5-flash',       label: '1.5 Flash' },
+  { id: 'gemini-1.5-flash-8b',    label: '1.5 Flash 8B' },
+];
+
+async function loadModels(apiKey, savedModel) {
+  const group = document.getElementById('modelGroup');
+  group.innerHTML = '<span style="font-size:10px;color:var(--muted);font-style:italic">Fetching models…</span>';
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}&pageSize=50`
+    );
+    const data = await res.json();
+
+    if (data.error || !data.models) {
+      renderModelPills(DEFAULT_MODELS, savedModel);
+      return;
+    }
+
+    // Filter to only models that support generateContent AND have vision
+    const NICE_NAMES = {
+      'gemini-2.5-pro':                    '2.5 Pro',
+      'gemini-2.5-flash':                  '2.5 Flash ⚡',
+      'gemini-2.5-flash-preview-05-20':    '2.5 Flash ⚡',
+      'gemini-2.5-flash-preview-04-17':    '2.5 Flash',
+      'gemini-2.0-flash':                  '2.0 Flash',
+      'gemini-2.0-flash-lite':             '2.0 Flash Lite',
+      'gemini-1.5-flash':                  '1.5 Flash',
+      'gemini-1.5-flash-8b':               '1.5 Flash 8B',
+      'gemini-1.5-pro':                    '1.5 Pro',
+    };
+
+    const supported = data.models
+      .filter(m => {
+        const name = m.name.replace('models/', '');
+        const methods = m.supportedGenerationMethods || [];
+        return methods.includes('generateContent') && Object.keys(NICE_NAMES).includes(name);
+      })
+      .map(m => ({
+        id: m.name.replace('models/', ''),
+        label: NICE_NAMES[m.name.replace('models/', '')] || m.displayName,
+      }))
+      // Sort: flash first, pro last
+      .sort((a, b) => {
+        const order = ['2.5 Flash ⚡', '2.5 Flash', '2.0 Flash', '2.0 Flash Lite', '1.5 Flash', '1.5 Flash 8B', '1.5 Pro', '2.5 Pro'];
+        return order.indexOf(a.label) - order.indexOf(b.label);
+      });
+
+    if (supported.length === 0) {
+      renderModelPills(DEFAULT_MODELS, savedModel);
+    } else {
+      renderModelPills(supported, savedModel);
+    }
+
+  } catch (e) {
+    renderModelPills(DEFAULT_MODELS, savedModel);
+  }
+}
+
+function renderModelPills(models, savedModel) {
+  const group = document.getElementById('modelGroup');
+  group.innerHTML = '';
+
+  // Pick default: prefer savedModel if it's in list, else first
+  const ids = models.map(m => m.id);
+  const defaultId = ids.includes(savedModel) ? savedModel : models[0]?.id;
+
+  models.forEach(m => {
+    const btn = document.createElement('button');
+    btn.className = 'pill' + (m.id === defaultId ? ' active' : '');
+    btn.dataset.val = m.id;
+    btn.textContent = m.label;
+    btn.onclick = () => setPill('modelGroup', btn);
+    group.appendChild(btn);
+  });
 }
 
 // ── SCREENSHOT ────────────────────────────────────────────────────────────────
@@ -551,9 +634,14 @@ window.electronAPI.onClearResult(() => clearResult());
 
 // Listen for settings updates from control panel
 window.electronAPI.onSettingsUpdated((s) => {
+  const hadKey = settings.apiKey;
   settings = { ...settings, ...s };
   if (s.model) activatePillByVal('modelGroup', s.model);
   if (s.language) activatePillByVal('langGroup', s.language);
+  // If API key just set, reload models from Google
+  if (s.apiKey && s.apiKey !== hadKey) {
+    loadModels(s.apiKey, settings.model);
+  }
 });
 
 function clearScreenshot() {
