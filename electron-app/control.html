@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Settings</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: rgba(10,10,14,0.95);
+    --surface: rgba(22,22,28,0.98);
+    --surface2: rgba(30,30,38,0.98);
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0f0f4;
+    --muted: #8b8b99;
+    --accent: #7c6ff7;
+    --danger: #f05f5f;
+    --mono: 'SF Mono', 'Fira Code', monospace;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .panel {
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: 14px;
+    width: 100%; height: 100vh;
+    display: flex;
+    flex-direction: column;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    overflow: hidden;
+  }
+
+  .titlebar {
+    -webkit-app-region: drag;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 14px 14px 0 0;
+    flex-shrink: 0;
+  }
+
+  .title { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; }
+
+  .icon-btn {
+    width: 22px; height: 22px;
+    border-radius: 5px; border: none;
+    background: transparent; color: var(--muted);
+    font-size: 12px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, color 0.15s;
+    -webkit-app-region: no-drag;
+  }
+  .icon-btn:hover { background: var(--surface2); color: var(--text); }
+  .icon-btn.danger:hover { color: var(--danger); }
+
+  .body { padding: 10px 12px; flex: 1; }
+
+  .field { margin-bottom: 8px; -webkit-app-region: no-drag; }
+  .field label { display: block; font-size: 9px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+
+  .field input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 6px 8px;
+    color: var(--text);
+    font-size: 11px;
+    font-family: var(--mono);
+    outline: none;
+    -webkit-app-region: no-drag;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .field input::placeholder { color: var(--muted); }
+
+  .save-btn {
+    width: 100%;
+    padding: 7px;
+    background: var(--accent);
+    border: none;
+    border-radius: 7px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 4px;
+    -webkit-app-region: no-drag;
+    transition: background 0.15s;
+  }
+  .save-btn:hover { background: #8f84f9; }
+
+  .status {
+    font-size: 10px;
+    color: var(--accent);
+    text-align: center;
+    margin-top: 5px;
+    height: 14px;
+  }
+
+  .actions-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    -webkit-app-region: no-drag;
+  }
+
+  .ghost-btn {
+    flex: 1;
+    padding: 5px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+    -webkit-app-region: no-drag;
+  }
+  .ghost-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .ghost-btn.danger:hover { color: var(--danger); border-color: rgba(240,95,95,0.3); }
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="titlebar">
+    <span class="title">⚙ Settings</span>
+    <button class="icon-btn" onclick="window.electronAPI.closeOverlay()">✕</button>
+  </div>
+  <div class="body">
+    <div class="field">
+      <label>Gemini API Key</label>
+      <input type="password" id="apiKey" placeholder="AIza...">
+    </div>
+    <button class="save-btn" onclick="save()">Save API Key</button>
+    <div class="status" id="status"></div>
+
+    <div class="actions-row" style="margin-top:10px">
+      <button class="ghost-btn" onclick="window.electronAPI.openOverlay()">Show Overlay</button>
+      <button class="ghost-btn danger" onclick="window.electronAPI.quitApp()">Quit App</button>
+    </div>
+
+    <div style="font-size:9px;color:var(--muted);margin-top:10px;line-height:1.6;">
+      <strong style="color:var(--text)">Shortcuts</strong><br>
+      ⌘⇧S — Capture screen<br>
+      ⌘⇧Space — Toggle overlay<br>
+      ⌘⇧R — Reset / clear<br>
+      ⌘⇧Q — Quit
+    </div>
+  </div>
+</div>
+
+<script>
+async function init() {
+  const s = await window.electronAPI.getSettings();
+  if (s.apiKey) document.getElementById('apiKey').value = s.apiKey;
+}
+
+async function save() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  await window.electronAPI.saveSettings({ apiKey });
+  const el = document.getElementById('status');
+  el.textContent = '✓ Saved';
+  setTimeout(() => el.textContent = '', 2000);
+}
+
+init();
+</script>
+</body>
+</html>

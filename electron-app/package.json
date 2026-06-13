@@ -1,0 +1,19 @@
+{
+  "name": "interview-coder",
+  "version": "1.0.0",
+  "description": "AI-powered coding interview assistant",
+  "main": "main.js",
+  "author": "proS1996",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev"
+  },
+  "devDependencies": {
+    "electron": "^36.3.1"
+  },
+  "dependencies": {
+    "electron-store": "^8.2.0",
+    "screenshot-desktop": "^1.15.0"
+  }
+}
