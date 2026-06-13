@@ -2,15 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Interview Coder Overlay</title>
+<title>Interview Coder</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
   :root {
-    --bg: rgba(10, 10, 14, 0.92);
-    --surface: rgba(22, 22, 28, 0.95);
-    --surface2: rgba(30, 30, 38, 0.95);
+    --bg: rgba(10,10,14,0.92);
+    --surface: rgba(22,22,28,0.95);
+    --surface2: rgba(30,30,38,0.95);
+    --surface3: rgba(38,38,48,0.95);
     --border: rgba(255,255,255,0.08);
     --border2: rgba(255,255,255,0.14);
     --text: #f0f0f4;
@@ -18,630 +17,317 @@
     --accent: #7c6ff7;
     --accent2: #5dd3b0;
     --danger: #f05f5f;
-    --mono: 'SF Mono', 'Fira Code', monospace;
+    --mono: 'SF Mono','Fira Code',monospace;
+  }
+  html, body { width:100%; height:100%; background:transparent; overflow:hidden; user-select:none; -webkit-user-select:none; }
+
+  .overlay {
+    width:100%; height:100vh;
+    background:var(--bg);
+    border-radius:14px;
+    border:1px solid var(--border2);
+    display:flex; flex-direction:column;
+    overflow:hidden;
+    backdrop-filter:blur(20px);
+    -webkit-backdrop-filter:blur(20px);
+    font-family:-apple-system,BlinkMacSystemFont,sans-serif;
   }
 
-  html, body {
-    width: 100%; height: 100%;
-    background: transparent;
-    overflow: hidden;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  .overlay-container {
-    width: 100%; height: 100vh;
-    background: var(--bg);
-    border-radius: 14px;
-    border: 1px solid var(--border2);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-  }
-
-  /* DRAG HANDLE / TITLE BAR */
+  /* TITLEBAR */
   .titlebar {
-    -webkit-app-region: drag;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-    background: var(--surface);
-    border-radius: 14px 14px 0 0;
+    -webkit-app-region:drag;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 12px;
+    border-bottom:1px solid var(--border);
+    background:var(--surface);
+    border-radius:14px 14px 0 0;
+    flex-shrink:0;
   }
-
-  .titlebar-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    -webkit-app-region: drag;
-  }
-
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
-
-  .title {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
-    letter-spacing: 0.04em;
-    font-family: -apple-system, sans-serif;
-  }
-
-  .titlebar-actions {
-    display: flex;
-    gap: 6px;
-    -webkit-app-region: no-drag;
-  }
-
+  .title-left { display:flex; align-items:center; gap:8px; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 6px var(--accent); }
+  .title { font-size:12px; font-weight:600; color:var(--muted); letter-spacing:.04em; }
+  .title-actions { display:flex; gap:5px; -webkit-app-region:no-drag; }
   .icon-btn {
-    width: 24px; height: 24px;
-    border-radius: 6px;
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-size: 13px;
-    cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    transition: background 0.15s, color 0.15s;
-    -webkit-app-region: no-drag;
+    width:24px; height:24px; border-radius:6px; border:none;
+    background:transparent; color:var(--muted); font-size:13px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    transition:background .15s,color .15s; -webkit-app-region:no-drag;
   }
-  .icon-btn:hover { background: var(--surface2); color: var(--text); }
+  .icon-btn:hover { background:var(--surface2); color:var(--text); }
 
   /* CONTENT */
-  .content {
-    flex: 1;
-    overflow-y: auto;
-    padding: 12px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255,255,255,0.1) transparent;
-    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  .content { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.1) transparent; }
+
+  /* SCREENSHOT STRIP */
+  .ss-empty {
+    border:1.5px dashed var(--border2);
+    border-radius:9px; padding:14px;
+    text-align:center; cursor:pointer;
+    transition:all .15s; -webkit-app-region:no-drag;
+  }
+  .ss-empty:hover { border-color:var(--accent); background:rgba(124,111,247,.07); }
+  .ss-empty-label { font-size:12px; color:var(--muted); }
+  .ss-empty-label kbd {
+    background:var(--surface2); border:1px solid var(--border2);
+    border-radius:3px; padding:1px 5px; font-size:10px;
+    font-family:var(--mono); color:var(--text);
   }
 
-  /* SCREENSHOT AREA */
-  .screenshot-section {
-    margin-bottom: 12px;
+  .ss-strip {
+    background:var(--surface2); border:1px solid var(--border2);
+    border-radius:9px; padding:8px;
+    display:none; align-items:center; gap:7px; flex-wrap:wrap;
+    -webkit-app-region:no-drag;
   }
-
-  .screenshot-preview {
-    width: 100%;
-    border-radius: 8px;
-    overflow: hidden;
-    border: 1px solid var(--border2);
-    display: none;
-    position: relative;
+  .ss-strip.show { display:flex; }
+  .ss-thumb {
+    position:relative; width:58px; height:42px;
+    border-radius:6px; overflow:hidden;
+    border:1.5px solid var(--border2); flex-shrink:0;
+    transition:border-color .15s;
   }
-
-  .screenshot-preview img {
-    width: 100%; display: block;
-    max-height: 180px;
-    object-fit: contain;
-    background: #000;
+  .ss-thumb:hover { border-color:var(--accent); }
+  .ss-thumb img { width:100%; height:100%; object-fit:cover; display:block; background:#000; }
+  .ss-num {
+    position:absolute; top:2px; left:3px;
+    font-size:8px; font-weight:700; color:#fff;
+    background:rgba(0,0,0,.6); border-radius:3px; padding:0 3px; line-height:14px;
   }
-
-  .screenshot-preview .clear-ss {
-    position: absolute; top: 6px; right: 6px;
-    background: rgba(0,0,0,0.7);
-    border: 1px solid var(--border2);
-    color: var(--text);
-    border-radius: 5px;
-    padding: 2px 7px;
-    font-size: 10px;
-    cursor: pointer;
-    -webkit-app-region: no-drag;
+  .ss-del {
+    position:absolute; top:2px; right:2px;
+    width:14px; height:14px; border-radius:3px;
+    background:rgba(240,95,95,.85); border:none; color:#fff;
+    font-size:9px; cursor:pointer; display:none;
+    align-items:center; justify-content:center;
+    -webkit-app-region:no-drag;
   }
-
-  .capture-btn {
-    width: 100%;
-    padding: 10px;
-    background: var(--surface2);
-    border: 1.5px dashed var(--border2);
-    border-radius: 8px;
-    color: var(--muted);
-    font-size: 12px;
-    cursor: pointer;
-    text-align: center;
-    transition: all 0.15s;
-    -webkit-app-region: no-drag;
+  .ss-thumb:hover .ss-del { display:flex; }
+  .ss-add {
+    padding:5px 10px; background:var(--surface3);
+    border:1px dashed var(--border2); border-radius:6px;
+    color:var(--muted); font-size:10px; font-weight:600;
+    cursor:pointer; transition:all .15s; -webkit-app-region:no-drag;
+    font-family:-apple-system,sans-serif; white-space:nowrap;
   }
-  .capture-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(124,111,247,0.07); }
+  .ss-add:hover { border-color:var(--accent); color:var(--accent); }
 
-  /* INLINE SETTINGS */
-  .settings-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    margin-bottom: 10px;
+  /* PILLS */
+  .setting-row { display:flex; align-items:center; gap:8px; }
+  .setting-label { font-size:9px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; width:48px; flex-shrink:0; }
+  .pill-group { display:flex; gap:4px; flex-wrap:wrap; -webkit-app-region:no-drag; }
+  .pill {
+    font-size:10px; font-weight:500; padding:3px 9px;
+    border-radius:20px; border:1px solid var(--border2);
+    background:var(--surface2); color:var(--muted);
+    cursor:pointer; transition:all .15s;
+    -webkit-app-region:no-drag; font-family:-apple-system,sans-serif;
+    white-space:nowrap;
   }
+  .pill:hover { color:var(--text); border-color:rgba(255,255,255,.25); }
+  .pill.active { background:rgba(124,111,247,.2); border-color:var(--accent); color:var(--accent); font-weight:600; }
 
-  .select-wrap {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 5px 8px;
-    -webkit-app-region: no-drag;
-  }
-
-  .select-wrap label {
-    display: block;
-    font-size: 9px;
-    font-weight: 600;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    margin-bottom: 2px;
-  }
-
-  .select-wrap select {
-    width: 100%;
-    background: none;
-    border: none;
-    outline: none;
-    color: var(--text);
-    font-size: 11px;
-    cursor: pointer;
-    -webkit-app-region: no-drag;
-  }
-
-  /* ANALYZE BTN */
+  /* BUTTONS */
+  .btn-row { display:flex; gap:7px; -webkit-app-region:no-drag; }
   .analyze-btn {
-    flex: 1;
-    padding: 9px;
-    background: var(--accent);
-    border: none;
-    border-radius: 8px;
-    color: #fff;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s;
-    -webkit-app-region: no-drag;
-    font-family: -apple-system, sans-serif;
+    flex:1; padding:9px; background:var(--accent); border:none;
+    border-radius:8px; color:#fff; font-size:13px; font-weight:600;
+    cursor:pointer; transition:all .15s; -webkit-app-region:no-drag;
+    font-family:-apple-system,sans-serif;
   }
-  .analyze-btn:hover { background: #8f84f9; }
-  .analyze-btn:active { transform: scale(0.98); }
-  .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-
-  .btn-row {
-    display: flex;
-    gap: 7px;
-    margin-bottom: 12px;
-    -webkit-app-region: no-drag;
-  }
+  .analyze-btn:hover { background:#8f84f9; }
+  .analyze-btn:active { transform:scale(.98); }
+  .analyze-btn:disabled { opacity:.4; cursor:not-allowed; transform:none; }
 
   .reset-btn {
-    padding: 9px 13px;
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    border-radius: 8px;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s;
-    -webkit-app-region: no-drag;
-    font-family: -apple-system, sans-serif;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transform: scale(0.92);
+    padding:9px 13px; background:var(--surface2);
+    border:1px solid var(--border2); border-radius:8px;
+    color:var(--muted); font-size:12px; font-weight:600;
+    cursor:pointer; transition:all .2s cubic-bezier(.34,1.56,.64,1);
+    -webkit-app-region:no-drag; font-family:-apple-system,sans-serif;
+    white-space:nowrap; opacity:0; pointer-events:none; transform:scale(.92);
   }
-  .reset-btn.visible {
-    opacity: 1;
-    pointer-events: auto;
-    transform: scale(1);
-    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-  .reset-btn:hover { background: rgba(240,95,95,0.1); border-color: rgba(240,95,95,0.35); color: var(--danger); }
-  .reset-btn:active { transform: scale(0.96); }
+  .reset-btn.show { opacity:1; pointer-events:auto; transform:scale(1); }
+  .reset-btn:hover { background:rgba(240,95,95,.1); border-color:rgba(240,95,95,.35); color:var(--danger); }
 
-  /* RESULT */
-  .result-area { font-size: 12px; line-height: 1.65; }
-
-  .thinking {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--muted);
-    font-size: 12px;
-    padding: 4px 0;
-    font-family: -apple-system, sans-serif;
-  }
-
-  .dots span {
-    display: inline-block;
-    width: 5px; height: 5px;
-    border-radius: 50%;
-    background: var(--accent);
-    opacity: 0.3;
-    animation: pulse 1.2s ease-in-out infinite;
-    margin-right: 3px;
-  }
-  .dots span:nth-child(2) { animation-delay: 0.2s; }
-  .dots span:nth-child(3) { animation-delay: 0.4s; }
-
-  @keyframes pulse {
-    0%,100% { opacity: 0.3; transform: scale(1); }
-    50% { opacity: 1; transform: scale(1.3); }
-  }
-
+  /* RESULTS */
+  .result-area { font-size:12px; line-height:1.65; -webkit-user-select:text; user-select:text; }
   .section-head {
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin: 12px 0 5px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--muted); margin:10px 0 5px;
+    display:flex; align-items:center; gap:6px;
   }
-  .section-head::after { content: ''; flex: 1; height: 1px; background: var(--border); }
-
+  .section-head::after { content:''; flex:1; height:1px; background:var(--border); }
   .result-card {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
-    color: var(--text);
-    font-size: 12px;
-    line-height: 1.7;
-    -webkit-user-select: text;
-    user-select: text;
+    background:var(--surface2); border:1px solid var(--border);
+    border-radius:8px; padding:10px 12px; color:var(--text);
+    font-size:12px; line-height:1.7;
   }
-
-  .code-block {
-    background: #07070a;
-    border: 1px solid var(--border2);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-
+  .code-block { background:#07070a; border:1px solid var(--border2); border-radius:8px; overflow:hidden; }
   .code-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    display:flex; align-items:center; justify-content:space-between;
+    padding:6px 10px; border-bottom:1px solid var(--border); background:var(--surface);
   }
-
-  .code-lang { font-size: 10px; font-weight: 700; color: var(--accent); letter-spacing: 0.06em; }
-
+  .code-lang { font-size:10px; font-weight:700; color:var(--accent); letter-spacing:.06em; }
   .copy-btn {
-    font-size: 10px;
-    color: var(--muted);
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 2px 6px;
-    border-radius: 4px;
-    transition: color 0.15s;
-    -webkit-app-region: no-drag;
+    font-size:10px; color:var(--muted); background:none; border:none;
+    cursor:pointer; padding:2px 6px; border-radius:4px; transition:color .15s;
+    -webkit-app-region:no-drag;
   }
-  .copy-btn:hover { color: var(--text); }
+  .copy-btn:hover { color:var(--text); }
+  pre { padding:12px; overflow-x:auto; font-size:11px; font-family:var(--mono); line-height:1.6; color:#c9d1d9; -webkit-user-select:text; user-select:text; }
+  .cb-row { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .cb { font-size:10px; padding:3px 8px; border-radius:20px; font-weight:600; font-family:var(--mono); }
+  .cb-t { background:rgba(124,111,247,.12); color:var(--accent); border:1px solid rgba(124,111,247,.25); }
+  .cb-s { background:rgba(93,211,176,.1); color:var(--accent2); border:1px solid rgba(93,211,176,.2); }
 
-  pre {
-    padding: 12px;
-    overflow-x: auto;
-    font-size: 11px;
-    font-family: var(--mono);
-    line-height: 1.6;
-    color: #c9d1d9;
-    -webkit-user-select: text;
-    user-select: text;
+  .thinking { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; padding:4px 0; }
+  .dots span {
+    display:inline-block; width:5px; height:5px; border-radius:50%;
+    background:var(--accent); opacity:.3; animation:pulse 1.2s ease-in-out infinite; margin-right:3px;
   }
+  .dots span:nth-child(2) { animation-delay:.2s; }
+  .dots span:nth-child(3) { animation-delay:.4s; }
+  @keyframes pulse { 0%,100%{opacity:.3;transform:scale(1)} 50%{opacity:1;transform:scale(1.3)} }
 
-  .complexity-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .cb {
-    font-size: 10px;
-    padding: 3px 8px;
-    border-radius: 20px;
-    font-weight: 600;
-    font-family: var(--mono);
-  }
-  .cb-t { background: rgba(124,111,247,0.12); color: var(--accent); border: 1px solid rgba(124,111,247,0.25); }
-  .cb-s { background: rgba(93,211,176,0.1); color: var(--accent2); border: 1px solid rgba(93,211,176,0.2); }
+  .error-msg { background:rgba(240,95,95,.08); border:1px solid rgba(240,95,95,.2); border-radius:7px; padding:8px 10px; font-size:11px; color:var(--danger); line-height:1.6; }
 
-  .error-msg {
-    background: rgba(240,95,95,0.08);
-    border: 1px solid rgba(240,95,95,0.2);
-    border-radius: 7px;
-    padding: 8px 10px;
-    font-size: 11px;
-    color: var(--danger);
-  }
+  .shortcut-hint { font-size:10px; color:var(--muted); text-align:center; padding-top:4px; }
+  .shortcut-hint kbd { background:var(--surface2); border:1px solid var(--border2); border-radius:3px; padding:1px 5px; font-size:9px; font-family:var(--mono); color:var(--text); }
 
-  .shortcut-hint {
-    font-size: 10px;
-    color: var(--muted);
-    text-align: center;
-    padding: 6px 0 2px;
-    font-family: -apple-system, sans-serif;
-  }
-
-  /* CUSTOM PILL SETTINGS — no native OS widgets, won't show in screen share */
-  .settings-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 10px;
-    -webkit-app-region: no-drag;
-  }
-
-  .setting-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .setting-label {
-    font-size: 9px;
-    font-weight: 700;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    width: 46px;
-    flex-shrink: 0;
-  }
-
-  .pill-group {
-    display: flex;
-    gap: 4px;
-    flex-wrap: wrap;
-  }
-
-  .pill {
-    font-size: 10px;
-    font-weight: 500;
-    padding: 3px 8px;
-    border-radius: 20px;
-    border: 1px solid var(--border2);
-    background: var(--surface2);
-    color: var(--muted);
-    cursor: pointer;
-    transition: all 0.15s;
-    -webkit-app-region: no-drag;
-    font-family: -apple-system, sans-serif;
-    white-space: nowrap;
-  }
-
-  .pill:hover { color: var(--text); border-color: rgba(255,255,255,0.25); }
-  .pill.active { background: rgba(124,111,247,0.2); border-color: var(--accent); color: var(--accent); font-weight: 600; }
-
-  kbd {
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    border-radius: 3px;
-    padding: 1px 5px;
-    font-size: 9px;
-    font-family: var(--mono);
-    color: var(--text);
-  }
-
-  /* MULTI-SCREENSHOT STRIP */
-  .ss-strip {
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    border-radius: 9px;
-    padding: 7px 8px;
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    -webkit-app-region: no-drag;
-  }
-
-  .ss-thumbs {
-    display: flex;
-    gap: 6px;
-    flex: 1;
-    flex-wrap: wrap;
-  }
-
-  .ss-thumb {
-    position: relative;
-    width: 54px;
-    height: 40px;
-    border-radius: 5px;
-    overflow: hidden;
-    border: 1.5px solid var(--border2);
-    flex-shrink: 0;
-    cursor: default;
-    transition: border-color 0.15s;
-  }
-  .ss-thumb:hover { border-color: var(--accent); }
-
-  .ss-thumb img {
-    width: 100%; height: 100%;
-    object-fit: cover;
-    display: block;
-    background: #000;
-  }
-
-  .ss-thumb-num {
-    position: absolute;
-    top: 2px; left: 3px;
-    font-size: 8px;
-    font-weight: 700;
-    color: #fff;
-    background: rgba(0,0,0,0.55);
-    border-radius: 3px;
-    padding: 0 3px;
-    line-height: 14px;
-  }
-
-  .ss-thumb-del {
-    position: absolute;
-    top: 2px; right: 2px;
-    width: 14px; height: 14px;
-    border-radius: 3px;
-    background: rgba(240,95,95,0.85);
-    border: none;
-    color: #fff;
-    font-size: 9px;
-    cursor: pointer;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    -webkit-app-region: no-drag;
-  }
-  .ss-thumb:hover .ss-thumb-del { display: flex; }
-
-  .ss-add-btn {
-    flex-shrink: 0;
-    padding: 5px 9px;
-    background: var(--surface3);
-    border: 1px dashed var(--border2);
-    border-radius: 6px;
-    color: var(--muted);
-    font-size: 10px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s;
-    -webkit-app-region: no-drag;
-    font-family: -apple-system, sans-serif;
-    white-space: nowrap;
-  }
-  .ss-add-btn:hover { border-color: var(--accent); color: var(--accent); }
-
-  .ss-count {
-    font-size: 9px;
-    color: var(--muted);
-    text-align: right;
-    margin-top: 2px;
-  }
-
-  ::-webkit-scrollbar { width: 4px; }
-  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); border-radius:10px; }
 </style>
 </head>
 <body>
-<div class="overlay-container">
+<div class="overlay">
 
-  <!-- TITLE BAR -->
   <div class="titlebar">
-    <div class="titlebar-left">
+    <div class="title-left">
       <div class="dot"></div>
       <span class="title">Interview Coder</span>
     </div>
-    <div class="titlebar-actions">
-      <button class="icon-btn" onclick="clearResult()" title="Clear">↺</button>
-      <button class="icon-btn" onclick="window.electronAPI.closeOverlay()" title="Hide (⌘⇧Space)">✕</button>
+    <div class="title-actions">
+      <button class="icon-btn" onclick="resetAll()" title="Reset">↺</button>
+      <button class="icon-btn" onclick="window.electronAPI.closeOverlay()" title="Hide">✕</button>
     </div>
   </div>
 
-  <!-- CONTENT -->
   <div class="content">
 
-    <!-- SCREENSHOT — multi-screenshot queue -->
-    <div class="screenshot-section">
-      <!-- Thumbnail strip (shown when screenshots added) -->
-      <div class="ss-strip" id="ssStrip" style="display:none">
-        <div class="ss-thumbs" id="ssThumbs"></div>
-        <button class="ss-add-btn" id="ssAddBtn" onclick="takeScreenshot()" title="Add another screenshot">
-          + Add &nbsp;<kbd>⌘⇧S</kbd>
-        </button>
-      </div>
-      <!-- Empty state capture button -->
-      <button class="capture-btn" id="captureBtn" onclick="takeScreenshot()">
-        📸 &nbsp;Capture Screen &nbsp;<kbd>⌘⇧S</kbd>
-      </button>
+    <!-- SCREENSHOT -->
+    <div id="ssEmpty" class="ss-empty" onclick="takeScreenshot()">
+      <div class="ss-empty-label">📸 &nbsp;Capture Screen &nbsp;<kbd>⌘⇧S</kbd></div>
+    </div>
+    <div id="ssStrip" class="ss-strip">
+      <div id="ssThumbs"></div>
+      <button class="ss-add" onclick="takeScreenshot()">+ Add &nbsp;<kbd style="background:var(--surface2);border:1px solid var(--border2);border-radius:3px;padding:1px 4px;font-size:9px;font-family:var(--mono);color:var(--text)">⌘⇧S</kbd></button>
     </div>
 
-    <!-- SETTINGS — custom pills, no native OS widgets (won't show in screen share) -->
-    <div class="settings-group">
-      <div class="setting-row">
-        <span class="setting-label">Model</span>
-        <div class="pill-group" id="modelGroup">
-          <span style="font-size:10px;color:var(--muted);font-style:italic">Loading models…</span>
-        </div>
-      </div>
-      <div class="setting-row">
-        <span class="setting-label">Lang</span>
-        <div class="pill-group" id="langGroup">
-          <button class="pill active" data-val="Python" onclick="setPill('langGroup',this)">Python</button>
-          <button class="pill" data-val="JavaScript" onclick="setPill('langGroup',this)">JS</button>
-          <button class="pill" data-val="Java" onclick="setPill('langGroup',this)">Java</button>
-          <button class="pill" data-val="C++" onclick="setPill('langGroup',this)">C++</button>
-          <button class="pill" data-val="Go" onclick="setPill('langGroup',this)">Go</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <span class="setting-label">Mode</span>
-        <div class="pill-group" id="modeGroup">
-          <button class="pill active" data-val="full" onclick="setPill('modeGroup',this)">Full Solution</button>
-          <button class="pill" data-val="hints" onclick="setPill('modeGroup',this)">Hints Only</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <span class="setting-label">Opacity</span>
-        <div class="pill-group" id="opacityGroup">
-          <button class="pill" data-val="100" onclick="setPill('opacityGroup',this);setOpacity(100)">100%</button>
-          <button class="pill active" data-val="90" onclick="setPill('opacityGroup',this);setOpacity(90)">90%</button>
-          <button class="pill" data-val="75" onclick="setPill('opacityGroup',this);setOpacity(75)">75%</button>
-          <button class="pill" data-val="60" onclick="setPill('opacityGroup',this);setOpacity(60)">60%</button>
-          <button class="pill" data-val="40" onclick="setPill('opacityGroup',this);setOpacity(40)">40%</button>
-        </div>
+    <!-- MODEL -->
+    <div class="setting-row">
+      <span class="setting-label">Model</span>
+      <div class="pill-group" id="modelGroup">
+        <span style="font-size:10px;color:var(--muted);font-style:italic">Loading…</span>
       </div>
     </div>
 
-    <!-- ANALYZE -->
+    <!-- LANGUAGE -->
+    <div class="setting-row">
+      <span class="setting-label">Lang</span>
+      <div class="pill-group" id="langGroup">
+        <button class="pill active" data-val="Python"     onclick="setPill('langGroup',this)">Python</button>
+        <button class="pill"        data-val="JavaScript" onclick="setPill('langGroup',this)">JS</button>
+        <button class="pill"        data-val="Java"       onclick="setPill('langGroup',this)">Java</button>
+        <button class="pill"        data-val="C++"        onclick="setPill('langGroup',this)">C++</button>
+        <button class="pill"        data-val="Go"         onclick="setPill('langGroup',this)">Go</button>
+      </div>
+    </div>
+
+    <!-- MODE -->
+    <div class="setting-row">
+      <span class="setting-label">Mode</span>
+      <div class="pill-group" id="modeGroup">
+        <button class="pill active" data-val="full"  onclick="setPill('modeGroup',this)">Full Solution</button>
+        <button class="pill"        data-val="hints" onclick="setPill('modeGroup',this)">Hints Only</button>
+      </div>
+    </div>
+
+    <!-- OPACITY -->
+    <div class="setting-row">
+      <span class="setting-label">Opacity</span>
+      <div class="pill-group" id="opacityGroup">
+        <button class="pill"        data-val="100" onclick="setPill('opacityGroup',this);setOpacity(100)">100%</button>
+        <button class="pill active" data-val="90"  onclick="setPill('opacityGroup',this);setOpacity(90)">90%</button>
+        <button class="pill"        data-val="75"  onclick="setPill('opacityGroup',this);setOpacity(75)">75%</button>
+        <button class="pill"        data-val="60"  onclick="setPill('opacityGroup',this);setOpacity(60)">60%</button>
+        <button class="pill"        data-val="40"  onclick="setPill('opacityGroup',this);setOpacity(40)">40%</button>
+      </div>
+    </div>
+
+    <!-- ACTIONS -->
     <div class="btn-row">
-      <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
-        ✨ Analyze
-      </button>
-      <button class="reset-btn" id="resetBtn" onclick="resetAll()" title="Clear & start next question">
-        ↺ New Q
-      </button>
+      <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">✨ Analyze</button>
+      <button class="reset-btn"   id="resetBtn"   onclick="resetAll()">↺ New Q</button>
     </div>
 
     <!-- RESULT -->
     <div class="result-area" id="resultArea"></div>
 
-    <!-- SHORTCUTS -->
+    <!-- HINT -->
     <div class="shortcut-hint">
-      <kbd>⌘⇧S</kbd> Screenshot &nbsp;·&nbsp; <kbd>⌘⇧Space</kbd> Toggle overlay &nbsp;·&nbsp; <kbd>⌘⇧C</kbd> Settings
+      <kbd>⌘⇧S</kbd> Screenshot &nbsp;·&nbsp;
+      <kbd>⌘⇧Space</kbd> Toggle &nbsp;·&nbsp;
+      <kbd>⌘⇧C</kbd> Settings &nbsp;·&nbsp;
+      <kbd>⌘⇧↑↓←→</kbd> Move
     </div>
+
   </div>
 </div>
 
 <script>
-let screenshots = []; // queue of base64 strings (multi-screenshot support)
-let settings = {};
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let screenshots = [];
+let settings    = {};
 
-// ── INIT ─────────────────────────────────────────────────────────────────────
+const DEFAULT_MODELS = [
+  { id:'gemini-2.0-flash',    label:'2.0 Flash' },
+  { id:'gemini-1.5-flash',    label:'1.5 Flash' },
+  { id:'gemini-1.5-flash-8b', label:'1.5 Flash 8B' },
+];
+
+const NICE_NAMES = {
+  'gemini-2.5-pro':                 '2.5 Pro 🔑',
+  'gemini-2.5-flash':               '2.5 Flash ⚡',
+  'gemini-2.5-flash-preview-05-20': '2.5 Flash ⚡',
+  'gemini-2.5-flash-preview-04-17': '2.5 Flash',
+  'gemini-2.0-flash':               '2.0 Flash',
+  'gemini-2.0-flash-lite':          '2.0 Lite',
+  'gemini-1.5-flash':               '1.5 Flash',
+  'gemini-1.5-flash-8b':            '1.5 Flash 8B',
+  'gemini-1.5-pro':                 '1.5 Pro',
+};
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
 async function init() {
   settings = await window.electronAPI.getSettings();
-  if (settings.language) activatePillByVal('langGroup', settings.language);
-  if (settings.mode) activatePillByVal('modeGroup', settings.mode);
-  if (settings.opacity) activatePillByVal('opacityGroup', String(settings.opacity));
 
-  // Load models from API if key is available, else use safe defaults
+  if (settings.language) activatePill('langGroup',    settings.language);
+  if (settings.mode)     activatePill('modeGroup',    settings.mode);
+  if (settings.opacity)  activatePill('opacityGroup', String(settings.opacity));
+
   if (settings.apiKey) {
-    await loadModels(settings.apiKey, settings.model);
+    loadModels(settings.apiKey, settings.model);
   } else {
     renderModelPills(DEFAULT_MODELS, settings.model);
   }
 }
 
-// Models that DEFINITELY support generateContent + vision
-const DEFAULT_MODELS = [
-  { id: 'gemini-2.0-flash',       label: '2.0 Flash' },
-  { id: 'gemini-1.5-flash',       label: '1.5 Flash' },
-  { id: 'gemini-1.5-flash-8b',    label: '1.5 Flash 8B' },
-];
-
+// ── MODELS ────────────────────────────────────────────────────────────────────
 async function loadModels(apiKey, savedModel) {
   const group = document.getElementById('modelGroup');
-  group.innerHTML = '<span style="font-size:10px;color:var(--muted);font-style:italic">Fetching models…</span>';
+  group.innerHTML = '<span style="font-size:10px;color:var(--muted);font-style:italic">Fetching…</span>';
 
   try {
-    // Use main process fetch via IPC — renderer is sandboxed on some systems
     const data = await window.electronAPI.fetchModels(apiKey);
 
     if (!data || data.error || !data.models) {
@@ -649,42 +335,17 @@ async function loadModels(apiKey, savedModel) {
       return;
     }
 
-    // Filter to only models that support generateContent AND have vision
-    const NICE_NAMES = {
-      'gemini-2.5-pro':                    '2.5 Pro',
-      'gemini-2.5-flash':                  '2.5 Flash ⚡',
-      'gemini-2.5-flash-preview-05-20':    '2.5 Flash ⚡',
-      'gemini-2.5-flash-preview-04-17':    '2.5 Flash',
-      'gemini-2.0-flash':                  '2.0 Flash',
-      'gemini-2.0-flash-lite':             '2.0 Flash Lite',
-      'gemini-1.5-flash':                  '1.5 Flash',
-      'gemini-1.5-flash-8b':               '1.5 Flash 8B',
-      'gemini-1.5-pro':                    '1.5 Pro',
-    };
-
+    const ORDER = ['2.5 Flash ⚡','2.5 Flash','2.0 Flash','2.0 Lite','1.5 Flash','1.5 Flash 8B','1.5 Pro','2.5 Pro 🔑'];
     const supported = data.models
       .filter(m => {
-        const name = m.name.replace('models/', '');
-        const methods = m.supportedGenerationMethods || [];
-        return methods.includes('generateContent') && Object.keys(NICE_NAMES).includes(name);
+        const id = m.name.replace('models/','');
+        return (m.supportedGenerationMethods||[]).includes('generateContent') && NICE_NAMES[id];
       })
-      .map(m => ({
-        id: m.name.replace('models/', ''),
-        label: NICE_NAMES[m.name.replace('models/', '')] || m.displayName,
-      }))
-      // Sort: flash first, pro last
-      .sort((a, b) => {
-        const order = ['2.5 Flash ⚡', '2.5 Flash', '2.0 Flash', '2.0 Flash Lite', '1.5 Flash', '1.5 Flash 8B', '1.5 Pro', '2.5 Pro'];
-        return order.indexOf(a.label) - order.indexOf(b.label);
-      });
+      .map(m => ({ id: m.name.replace('models/',''), label: NICE_NAMES[m.name.replace('models/','')] }))
+      .sort((a,b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label));
 
-    if (supported.length === 0) {
-      renderModelPills(DEFAULT_MODELS, savedModel);
-    } else {
-      renderModelPills(supported, savedModel);
-    }
-
-  } catch (e) {
+    renderModelPills(supported.length ? supported : DEFAULT_MODELS, savedModel);
+  } catch {
     renderModelPills(DEFAULT_MODELS, savedModel);
   }
 }
@@ -692,14 +353,10 @@ async function loadModels(apiKey, savedModel) {
 function renderModelPills(models, savedModel) {
   const group = document.getElementById('modelGroup');
   group.innerHTML = '';
-
-  // Pick default: prefer savedModel if it's in list, else first
-  const ids = models.map(m => m.id);
-  const defaultId = ids.includes(savedModel) ? savedModel : models[0]?.id;
-
+  const defaultId = models.find(m=>m.id===savedModel)?.id || models[0]?.id;
   models.forEach(m => {
     const btn = document.createElement('button');
-    btn.className = 'pill' + (m.id === defaultId ? ' active' : '');
+    btn.className = 'pill' + (m.id===defaultId ? ' active' : '');
     btn.dataset.val = m.id;
     btn.textContent = m.label;
     btn.onclick = () => setPill('modelGroup', btn);
@@ -707,335 +364,256 @@ function renderModelPills(models, savedModel) {
   });
 }
 
-// ── SCREENSHOT QUEUE ──────────────────────────────────────────────────────────
-let screenshots = []; // array of base64 strings
+// ── PILL HELPERS ──────────────────────────────────────────────────────────────
+function setPill(groupId, btn) {
+  document.querySelectorAll(`#${groupId} .pill`).forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+}
 
+function activatePill(groupId, val) {
+  document.querySelectorAll(`#${groupId} .pill`).forEach(p => {
+    p.classList.toggle('active', p.dataset.val === val);
+  });
+}
+
+function getPill(groupId) {
+  return document.querySelector(`#${groupId} .pill.active`)?.dataset.val || null;
+}
+
+// ── OPACITY ───────────────────────────────────────────────────────────────────
+function setOpacity(v) {
+  window.electronAPI.setOpacity(v);
+  window.electronAPI.saveSettings({ opacity: v });
+}
+
+// ── SCREENSHOTS ───────────────────────────────────────────────────────────────
 async function takeScreenshot() {
-  const btn = document.getElementById('captureBtn');
-  const addBtn = document.getElementById('ssAddBtn');
-  if (btn) { btn.textContent = '⏳ Capturing...'; btn.disabled = true; }
-  if (addBtn) { addBtn.textContent = '⏳...'; addBtn.disabled = true; }
-
   const base64 = await window.electronAPI.takeScreenshot();
-
-  if (btn) { btn.textContent = '📸  Capture Screen  ⌘⇧S'; btn.disabled = false; }
-  if (addBtn) { addBtn.textContent = '+ Add  ⌘⇧S'; addBtn.disabled = false; }
-
   if (base64) {
-    addScreenshot(base64);
+    addShot(base64);
   } else {
-    // Only show permission error if permission is actually denied
     const perm = await window.electronAPI.checkPermission();
-    if (perm !== 'granted') {
-      showPermissionError();
-    } else {
-      showError('Screenshot failed. Try pressing ⌘⇧S instead.');
-    }
+    perm !== 'granted' ? showPermError() : showError('Screenshot failed. Try ⌘⇧S shortcut.');
   }
 }
 
-function addScreenshot(base64) {
-  screenshots.push(base64);
+function addShot(b64) {
+  screenshots.push(b64);
   renderThumbs();
-  // Show strip, hide big capture button
-  document.getElementById('ssStrip').style.display = 'flex';
-  document.getElementById('captureBtn').style.display = 'none';
+  document.getElementById('ssEmpty').style.display = 'none';
+  document.getElementById('ssStrip').classList.add('show');
 }
 
-function removeScreenshot(idx) {
-  screenshots.splice(idx, 1);
-  if (screenshots.length === 0) {
-    document.getElementById('ssStrip').style.display = 'none';
-    document.getElementById('captureBtn').style.display = 'block';
+function removeShot(i) {
+  screenshots.splice(i, 1);
+  if (!screenshots.length) {
+    document.getElementById('ssStrip').classList.remove('show');
+    document.getElementById('ssEmpty').style.display = 'block';
   } else {
     renderThumbs();
   }
 }
 
 function renderThumbs() {
-  const container = document.getElementById('ssThumbs');
-  container.innerHTML = '';
+  const c = document.getElementById('ssThumbs');
+  c.innerHTML = '';
   screenshots.forEach((b64, i) => {
-    const wrap = document.createElement('div');
-    wrap.className = 'ss-thumb';
-    wrap.innerHTML = `
-      <img src="data:image/png;base64,${b64}" alt="Screenshot ${i+1}">
-      <span class="ss-thumb-num">${i + 1}</span>
-      <button class="ss-thumb-del" onclick="removeScreenshot(${i})" title="Remove">✕</button>
-    `;
-    container.appendChild(wrap);
+    const d = document.createElement('div');
+    d.className = 'ss-thumb';
+    d.innerHTML = `
+      <img src="data:image/png;base64,${b64}">
+      <span class="ss-num">${i+1}</span>
+      <button class="ss-del" onclick="removeShot(${i})">✕</button>`;
+    c.appendChild(d);
   });
 }
 
-function applyScreenshot(base64) {
-  // Called from global shortcut — always adds to queue
-  addScreenshot(base64);
-}
-
-function clearScreenshot() {
+function clearShots() {
   screenshots = [];
-  document.getElementById('ssStrip').style.display = 'none';
-  document.getElementById('captureBtn').style.display = 'block';
   document.getElementById('ssThumbs').innerHTML = '';
-}
-
-function showPermissionError() {
-  document.getElementById('resultArea').innerHTML = `
-    <div class="error-msg" style="line-height:1.7">
-      <strong>📵 Screen Recording Permission Required</strong><br><br>
-      1. Apple Menu → <strong>System Preferences</strong><br>
-      2. <strong>Privacy & Security → Screen Recording</strong><br>
-      3. Enable <strong>"Electron"</strong> → quit &amp; restart<br><br>
-      <button onclick="window.electronAPI.requestPermission()"
-        style="background:var(--accent);border:none;color:#fff;padding:5px 12px;border-radius:6px;font-size:11px;cursor:pointer;font-weight:600">
-        Open System Preferences →
-      </button>
-    </div>`;
-  showResetBtn();
-}
-
-// Global shortcut events
-window.electronAPI.onScreenshotCaptured((base64) => applyScreenshot(base64));
-window.electronAPI.onScreenshotError(() => showPermissionError());
-window.electronAPI.onClearResult(() => resetAll());
-
-// Settings sync
-window.electronAPI.onSettingsUpdated((s) => {
-  const hadKey = settings.apiKey;
-  settings = { ...settings, ...s };
-  if (s.model) activatePillByVal('modelGroup', s.model);
-  if (s.language) activatePillByVal('langGroup', s.language);
-  if (s.apiKey && s.apiKey !== hadKey) loadModels(s.apiKey, settings.model);
-});
-
-// ── PILL HELPERS ─────────────────────────────────────────────────────────────
-function setPill(groupId, btn) {
-  document.querySelectorAll(`#${groupId} .pill`).forEach(p => p.classList.remove('active'));
-  btn.classList.add('active');
-}
-
-function activatePillByVal(groupId, val) {
-  const group = document.getElementById(groupId);
-  if (!group) return;
-  group.querySelectorAll('.pill').forEach(p => {
-    p.classList.toggle('active', p.dataset.val === val);
-  });
-}
-
-function getPillVal(groupId) {
-  const active = document.querySelector(`#${groupId} .pill.active`);
-  return active ? active.dataset.val : null;
-}
-
-// ── OPACITY ───────────────────────────────────────────────────────────────────
-function setOpacity(value) {
-  window.electronAPI.setOpacity(parseInt(value));
-  window.electronAPI.saveSettings({ opacity: parseInt(value) });
+  document.getElementById('ssStrip').classList.remove('show');
+  document.getElementById('ssEmpty').style.display = 'block';
 }
 
 // ── ANALYZE ───────────────────────────────────────────────────────────────────
 async function analyze() {
-  const apiKey = settings.apiKey;
-  if (!apiKey) {
-    showError('No API key set. Open Settings (control panel) to add your Gemini key.');
-    return;
-  }
-  if (screenshots.length === 0) {
-    showError('No screenshot captured. Press ⌘⇧S or click Capture.');
-    return;
-  }
+  if (!settings.apiKey) { showError('No API key. Press ⌘⇧C to open Settings and add your Gemini key.'); return; }
+  if (!screenshots.length) { showError('No screenshot. Click Capture Screen or press ⌘⇧S.'); return; }
 
-  const model = getPillVal('modelGroup') || 'gemini-2.0-flash';
-  const lang  = getPillVal('langGroup')  || 'Python';
-  const mode  = getPillVal('modeGroup')  || 'full';
+  const model = getPill('modelGroup') || 'gemini-2.0-flash';
+  const lang  = getPill('langGroup')  || 'Python';
+  const mode  = getPill('modeGroup')  || 'full';
 
   window.electronAPI.saveSettings({ model, language: lang, mode });
 
-  const count = screenshots.length;
-  showThinking(model, count);
+  showThinking(model, screenshots.length);
   document.getElementById('analyzeBtn').disabled = true;
 
   try {
-    const prompt = buildPrompt(lang, mode, count);
-    const imageParts = screenshots.map(b64 => ({
-      inlineData: { mimeType: 'image/png', data: b64 }
-    }));
-
-    // Use main process IPC — renderer fetch is blocked by Electron network restrictions
-    const data = await window.electronAPI.analyzeImage({ apiKey, model, imageParts, prompt });
+    const prompt = buildPrompt(lang, mode, screenshots.length);
+    const imageParts = screenshots.map(b64 => ({ inlineData: { mimeType:'image/png', data:b64 } }));
+    const data = await window.electronAPI.analyzeImage({ apiKey: settings.apiKey, model, imageParts, prompt });
 
     if (data.error) {
-      const code = data.error.code;
-      const msg  = data.error.message || '';
-
-      if (code === 404 || msg.includes('not found') || msg.includes('not supported')) {
-        showError(`Model "${model}" not available on your API key.\n\n✅ Use "2.5 Flash ⚡" or "2.0 Flash" — these work on free keys.\n🔑 "2.5 Pro" needs a paid Gemini API key.`);
-      } else if (code === 400 && msg.includes('API_KEY')) {
-        showError('Invalid API key. Check the key in Settings panel.');
-      } else if (code === 429) {
+      const code = data.error.code, msg = data.error.message || '';
+      if (code===404 || msg.includes('not found') || msg.includes('not supported'))
+        showError(`Model "${model}" not available. Select a different model.`);
+      else if (code===429)
         showError('Rate limit hit. Wait a moment and try again.');
-      } else if (code === 403) {
-        showError(`Access denied for model "${model}".\nTry "2.5 Flash ⚡" instead — it works on free keys.`);
-      } else {
+      else if (code===403)
+        showError(`Access denied for "${model}". Try 2.0 Flash instead.`);
+      else if (msg.includes('API_KEY') || code===400)
+        showError('Invalid API key. Press ⌘⇧C → Change Key.');
+      else
         showError(`Gemini error (${code}): ${msg}`);
-      }
       return;
     }
 
     const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     renderResult(raw, lang);
 
-  } catch (err) {
-    showError(`Error: ${err.message}`);
+  } catch(e) {
+    showError(`Error: ${e.message}`);
   } finally {
     document.getElementById('analyzeBtn').disabled = false;
   }
 }
 
-function buildPrompt(lang, mode, count = 1) {
-  const imgNote = count > 1
-    ? `I'm sending you ${count} screenshots that together show the full problem. Read all of them as one complete question.\n\n`
-    : '';
-
-  if (mode === 'hints') {
-    return `${imgNote}This is a coding interview problem. Give:
-1. PATTERN: The core algorithm/data structure (1 sentence)
-2. HINTS: 3 progressive hints without revealing full solution
-3. COMPLEXITY: Optimal time and space complexity
+function buildPrompt(lang, mode, count) {
+  const pre = count > 1 ? `I'm sending ${count} screenshots showing the full problem. Read all as one question.\n\n` : '';
+  if (mode === 'hints') return `${pre}Coding interview problem. Give:
+1. PATTERN: Core algorithm (1 sentence)
+2. HINTS: 3 progressive hints without full solution
+3. COMPLEXITY: Optimal time & space
 Use ${lang}. Be concise.`;
-  }
-  return `${imgNote}This is a coding interview problem. Provide:
-1. UNDERSTANDING: What's being asked (2 sentences)
+  return `${pre}Coding interview problem. Provide:
+1. UNDERSTANDING: What's asked (2 sentences)
 2. APPROACH: Optimal algorithm and why
 3. SOLUTION: Clean, commented ${lang} code
-4. COMPLEXITY: Time and space complexity
-5. EDGE CASES: 2-3 key edge cases
-Be concise. Write production-quality code.`;
-}
-
-function showThinking(model, count = 1) {
-  const note = count > 1 ? ` · ${count} screenshots` : '';
-  document.getElementById('resultArea').innerHTML = `
-    <div class="thinking">
-      <div class="dots"><span></span><span></span><span></span></div>
-      Analyzing with ${model}${note}...
-    </div>`;
+4. COMPLEXITY: Time and space
+5. EDGE CASES: 2-3 key cases
+Be concise. Production-quality code.`;
 }
 
 // ── RENDER ────────────────────────────────────────────────────────────────────
 function renderResult(raw, lang) {
   const sections = parseSections(raw);
-  let html = '';
-
-  if (!sections.length) {
-    html = `<div class="result-card">${formatText(raw)}</div>`;
-  } else {
-    for (const [title, content] of sections) {
-      const isCode = title === 'SOLUTION' || title === 'CODE';
-      html += `<div class="section-head">${title.toLowerCase()}</div>`;
-      if (isCode) {
-        const code = extractCode(content);
-        html += `<div class="code-block">
-          <div class="code-header">
-            <span class="code-lang">${lang}</span>
-            <button class="copy-btn" onclick="copyCode(this)">Copy</button>
-          </div>
-          <pre><code>${escapeHtml(code)}</code></pre>
-        </div>`;
-      } else if (title === 'COMPLEXITY') {
-        const tm = content.match(/[Tt]ime[:\s]+([^\n]+)/);
-        const sp = content.match(/[Ss]pace[:\s]+([^\n]+)/);
-        html += `<div class="result-card">`;
-        if (tm || sp) {
-          html += `<div class="complexity-row">`;
-          if (tm) html += `<span class="cb cb-t">⏱ ${tm[1].trim()}</span>`;
-          if (sp) html += `<span class="cb cb-s">💾 ${sp[1].trim()}</span>`;
-          html += `</div>`;
+  let html = sections.length
+    ? sections.map(([title, content]) => {
+        const isCode = title === 'SOLUTION' || title === 'CODE';
+        let body = '';
+        if (isCode) {
+          const code = extractCode(content);
+          body = `<div class="code-block">
+            <div class="code-header">
+              <span class="code-lang">${lang}</span>
+              <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+            </div>
+            <pre><code>${esc(code)}</code></pre>
+          </div>`;
+        } else if (title === 'COMPLEXITY') {
+          const tm = content.match(/[Tt]ime[:\s]+([^\n]+)/);
+          const sp = content.match(/[Ss]pace[:\s]+([^\n]+)/);
+          body = `<div class="result-card">`;
+          if (tm||sp) {
+            body += `<div class="cb-row">`;
+            if (tm) body += `<span class="cb cb-t">⏱ ${tm[1].trim()}</span>`;
+            if (sp) body += `<span class="cb cb-s">💾 ${sp[1].trim()}</span>`;
+            body += `</div>`;
+          }
+          body += `<div style="margin-top:6px">${fmt(content)}</div></div>`;
+        } else {
+          body = `<div class="result-card">${fmt(content)}</div>`;
         }
-        html += `<div style="margin-top:6px">${formatText(content)}</div></div>`;
-      } else {
-        html += `<div class="result-card">${formatText(content)}</div>`;
-      }
-    }
-  }
+        return `<div class="section-head">${title.toLowerCase()}</div>${body}`;
+      }).join('')
+    : `<div class="result-card">${fmt(raw)}</div>`;
 
   document.getElementById('resultArea').innerHTML = html;
-  showResetBtn();
+  document.getElementById('resetBtn').classList.add('show');
 }
 
 function parseSections(text) {
   const re = /(?:^|\n)(UNDERSTANDING|APPROACH|SOLUTION|CODE|COMPLEXITY|EDGE CASES|PATTERN|HINTS)[:\s]*/gm;
   const matches = [...text.matchAll(re)];
   if (!matches.length) return [];
-  return matches.map((m, i) => {
-    const title = m[1].toUpperCase();
-    const start = m.index + m[0].length;
-    const end = i + 1 < matches.length ? matches[i + 1].index : text.length;
-    return [title, text.slice(start, end).trim()];
-  }).filter(([, c]) => c);
+  return matches.map((m,i) => {
+    const end = i+1 < matches.length ? matches[i+1].index : text.length;
+    return [m[1].toUpperCase(), text.slice(m.index+m[0].length, end).trim()];
+  }).filter(([,c]) => c);
 }
 
 function extractCode(text) {
   const m = text.match(/```[\w]*\n?([\s\S]*?)```/);
-  return m ? m[1].trim() : text.replace(/```[\w]*/g, '').replace(/```/g, '').trim();
+  return m ? m[1].trim() : text.replace(/```[\w]*/g,'').replace(/```/g,'').trim();
 }
 
-function formatText(t) {
-  return t
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+function fmt(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
     .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
-    .replace(/`([^`]+)`/g,'<code style="background:rgba(255,255,255,0.07);padding:1px 4px;border-radius:3px;font-size:10.5px;font-family:var(--mono)">$1</code>')
-    .replace(/\n\n/g,'</p><p style="margin-top:6px">')
-    .replace(/\n/g,'<br>')
+    .replace(/`([^`]+)`/g,'<code style="background:rgba(255,255,255,.07);padding:1px 4px;border-radius:3px;font-size:10.5px;font-family:var(--mono)">$1</code>')
+    .replace(/\n\n/g,'</p><p style="margin-top:6px">').replace(/\n/g,'<br>')
     .replace(/^/,'<p>').replace(/$/,'</p>');
 }
 
-function escapeHtml(t) {
-  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
+function esc(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
 function copyCode(btn) {
-  const code = btn.closest('.code-block').querySelector('pre code').textContent;
-  navigator.clipboard.writeText(code);
+  navigator.clipboard.writeText(btn.closest('.code-block').querySelector('pre code').textContent);
   btn.textContent = 'Copied!';
   setTimeout(() => btn.textContent = 'Copy', 1500);
 }
 
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function showThinking(model, count) {
+  const note = count > 1 ? ` · ${count} screenshots` : '';
+  document.getElementById('resultArea').innerHTML = `
+    <div class="thinking">
+      <div class="dots"><span></span><span></span><span></span></div>
+      Analyzing with ${model}${note}…
+    </div>`;
+}
 
 function showError(msg) {
   document.getElementById('resultArea').innerHTML = `<div class="error-msg">⚠ ${msg}</div>`;
-  showResetBtn();
+  document.getElementById('resetBtn').classList.add('show');
 }
 
-function showResetBtn() {
-  document.getElementById('resetBtn').classList.add('visible');
-}
-
-function hideResetBtn() {
-  document.getElementById('resetBtn').classList.remove('visible');
+function showPermError() {
+  document.getElementById('resultArea').innerHTML = `
+    <div class="error-msg">
+      <strong>📵 Screen Recording Permission Required</strong><br><br>
+      1. Apple Menu → <strong>System Preferences</strong><br>
+      2. <strong>Privacy &amp; Security → Screen Recording</strong><br>
+      3. Enable <strong>"Electron"</strong> → quit &amp; restart<br><br>
+      <button onclick="window.electronAPI.requestPermission()"
+        style="margin-top:4px;background:var(--accent);border:none;color:#fff;padding:5px 12px;border-radius:6px;font-size:11px;cursor:pointer;font-weight:600">
+        Open System Preferences →
+      </button>
+    </div>`;
+  document.getElementById('resetBtn').classList.add('show');
 }
 
 function resetAll() {
-  // Clear result with a quick flash animation
-  const resultArea = document.getElementById('resultArea');
-  resultArea.style.transition = 'opacity 0.15s';
-  resultArea.style.opacity = '0';
-  setTimeout(() => {
-    resultArea.innerHTML = '';
-    resultArea.style.opacity = '1';
-    resultArea.style.transition = '';
-  }, 150);
-
-  clearScreenshot();
-  hideResetBtn();
-
-  // Re-enable analyze button in case it was stuck
+  const area = document.getElementById('resultArea');
+  area.style.opacity = '0';
+  setTimeout(() => { area.innerHTML = ''; area.style.opacity = '1'; }, 150);
+  clearShots();
+  document.getElementById('resetBtn').classList.remove('show');
   document.getElementById('analyzeBtn').disabled = false;
 }
 
-function clearResult() {
-  resetAll();
-}
+// ── IPC EVENTS ────────────────────────────────────────────────────────────────
+window.electronAPI.onScreenshotCaptured(b64 => addShot(b64));
+window.electronAPI.onScreenshotError(() => showPermError());
+window.electronAPI.onClearResult(() => resetAll());
+window.electronAPI.onSettingsUpdated(s => {
+  const hadKey = settings.apiKey;
+  settings = { ...settings, ...s };
+  if (s.model)    activatePill('modelGroup', s.model);
+  if (s.language) activatePill('langGroup',  s.language);
+  if (s.apiKey && s.apiKey !== hadKey) loadModels(s.apiKey, settings.model);
+});
 
 init();
 </script>
