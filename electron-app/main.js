@@ -133,7 +133,7 @@ function createControlWindow() {
 
   controlWindow = new BrowserWindow({
     width: 360,
-    height: 220,
+    height: 260,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
