@@ -315,7 +315,15 @@
         </div>
       </div>
 
-      <!-- Vision model selector -->
+      <!-- How to use hint -->
+      <div id="ollamaHowTo" style="background:rgba(124,111,247,0.08);border:1px solid rgba(124,111,247,0.25);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:9px;color:var(--muted);line-height:1.8;">
+        <strong style="color:var(--accent);">How to use:</strong><br>
+        1. Type your JS question in <strong style="color:var(--text)">Custom Prompt</strong> below<br>
+        2. Hit <strong style="color:var(--text)">Analyze</strong> — qwen solves it locally<br>
+        3. No screenshots needed &middot; No internet &middot; No limits
+      </div>
+
+      <!-- Vision model selector (hidden — not needed) -->
       <div class="setting-row" id="ollamaVisionRow" style="display:none;">
         <span class="setting-label" style="font-size:8px;width:42px;">Vision</span>
         <div class="pill-group" id="ollamaVisionGroup"></div>
@@ -539,9 +547,21 @@ function setBackend(val, btn) {
     document.getElementById('geminiSection').style.display = 'none';
     document.getElementById('ollamaSection').style.display = 'block';
     refreshOllamaStatus();
+    // Auto-open custom prompt box and focus it
+    const body = document.getElementById('promptBody');
+    const chevron = document.getElementById('promptChevron');
+    if (body) body.classList.add('show');
+    if (chevron) chevron.classList.add('open');
+    setTimeout(() => {
+      const ta = document.getElementById('customPromptInput');
+      if (ta) { ta.focus(); ta.placeholder = 'Type your JS interview question here...'; }
+    }, 200);
   } else {
     document.getElementById('geminiSection').style.display = 'block';
     document.getElementById('ollamaSection').style.display = 'none';
+    // Reset placeholder
+    const ta = document.getElementById('customPromptInput');
+    if (ta) ta.placeholder = 'Type your custom instruction…';
   }
 }
 
@@ -939,60 +959,48 @@ function showRateLimitFinal(model) {
 
 // ── OLLAMA ANALYZE (two-model pipeline) ──────────────────────────────────────
 async function analyzeWithOllama(lang, mode, customPrompt) {
-  const visionModel = getPill('ollamaVisionGroup') || ollamaVisionModels[0]?.name;
-  const coderModel  = getPill('ollamaCoderGroup')  || ollamaCoderModels[0]?.name;
+  const coderModel = getPill('ollamaCoderGroup') || ollamaCoderModels[0]?.name;
 
-  if (!visionModel) {
-    showError('No vision model found. Download moondream or llava from the Ollama section.');
-    return;
-  }
   if (!coderModel) {
     showError('No coder model found. Download qwen2.5-coder:1.5b from the Ollama section.');
     return;
   }
 
+  // Require question text — no vision model needed
+  const question = customPrompt || document.getElementById('customPromptInput')?.value.trim();
+  if (!question) {
+    // Flash the custom prompt box to guide the user
+    const ta = document.getElementById('customPromptInput');
+    const body = document.getElementById('promptBody');
+    if (body) body.classList.add('show');
+    if (ta) {
+      ta.style.border = '1.5px solid var(--accent)';
+      ta.focus();
+      ta.placeholder = 'Type your JS question here, then hit Analyze...';
+      setTimeout(() => { ta.style.border = ''; }, 2000);
+    }
+    showError('Type your JS question in the Custom Prompt box above, then hit Analyze.');
+    return;
+  }
+
   document.getElementById('analyzeBtn').disabled = true;
-  showOllamaStep(1, visionModel);
+  document.getElementById('resultArea').innerHTML =
+    '<div class="thinking">' +
+      '<div class="dots"><span></span><span></span><span></span></div>' +
+      'Solving with ' + coderModel.split(':')[0] + '… (100% local · no limits)' +
+    '</div>';
 
-  window.electronAPI.onOllamaPipelineStep(d => showOllamaStep(d.step, d.label));
-
-  // moondream works best with short direct questions
-  const visionName = visionModel.toLowerCase();
-  const extractPrompt = visionName.includes('moondream')
-    ? 'What text and code is shown in this image? Include everything exactly as written.'
-    : 'Extract all text and code from this screenshot exactly. Preserve every character, ' +
-      'semicolons, arrow functions =>, backticks, indentation. Output only the raw content.';
-
-  const solvePrompt = buildPrompt(lang, mode, 1);
+  const solvePrompt = question;
 
   try {
-    // Handle multiple screenshots — extract all, then solve combined
-    let allExtracted = '';
-    console.log('[analyzeOllama] screenshots count:', screenshots.length, 'visionModel:', visionModel, 'coderModel:', coderModel);
-    for (let i = 0; i < screenshots.length; i++) {
-      const shot = screenshots[i];
-      console.log('[analyzeOllama] screenshot['+i+'] type:', typeof shot, 'length:', shot?.length, 'prefix:', shot?.substring(0,30));
-      if (!shot || shot.length < 100) { showError('Screenshot is empty or too small. Try capturing again.'); return; }
-      if (screenshots.length > 1) showOllamaStep(1, 'Reading screenshot ' + (i+1) + ' of ' + screenshots.length + '...');
-      console.log('[analyzeOllama] calling ollamaPipeline IPC...');
-      const result = await window.electronAPI.ollamaPipeline({
-        visionModel,
-        coderModel,
-        imageBase64: shot,
-        extractPrompt,
-        solvePrompt: screenshots.length > 1 && i < screenshots.length - 1
-          ? 'Extract this text only, do not solve yet: '
-          : solvePrompt
-      });
-      console.log('[analyzeOllama] pipeline result:', JSON.stringify(result).substring(0, 200));
-      if (result.error) { showError('Ollama: ' + result.error); return; }
-      if (i === screenshots.length - 1) {
-        renderResult(result.text, lang);
-      } else {
-        allExtracted += result.extracted + '\n';
-      }
-    }
-    window.electronAPI.saveSettings({ ollamaVisionModel: visionModel, ollamaCoderModel: coderModel, language: lang, mode, customPrompt });
+    const result = await window.electronAPI.ollamaAnalyze({
+      model: coderModel,
+      imageBase64: null,
+      prompt: solvePrompt
+    });
+    if (result.error) { showError('Ollama: ' + result.error); return; }
+    renderResult(result.text, lang);
+    window.electronAPI.saveSettings({ ollamaCoderModel: coderModel, language: lang, mode, customPrompt: question });
   } catch(e) {
     showError('Ollama error: ' + e.message);
   } finally {

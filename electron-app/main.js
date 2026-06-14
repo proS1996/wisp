@@ -422,10 +422,10 @@ ipcMain.handle('ollama-status', async () => {
 
 ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
   try {
-    const r = await ollamaRequest('/api/generate', 'POST', {
-      model, prompt, images: [imageBase64], stream: false,
-      options: { temperature: 0.2, num_predict: 2048 }
-    });
+    // Text-only mode when imageBase64 is null (qwen direct solve)
+    const body = { model, prompt, stream: false, options: { temperature: 0.1, num_predict: 1024, repeat_penalty: 1.3 } };
+    if (imageBase64) body.images = [imageBase64];
+    const r = await ollamaRequest('/api/generate', 'POST', body);
     if (!r.ok) return { error: r.body?.error || 'Ollama error ' + r.status };
     return { text: r.body.response || '' };
   } catch (e) {
