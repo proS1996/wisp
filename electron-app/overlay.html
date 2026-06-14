@@ -833,20 +833,19 @@ function clearShots() {
 let rateLimitTimer = null;
 
 async function analyze() {
-  if (!screenshots.length) { showError('No screenshot. Click Capture Screen or press ⌘⇧S.'); return; }
-
   const backend = getPill('backendGroup') || 'gemini';
   const lang    = getPill('langGroup')    || 'Python';
   const mode    = getPill('modeGroup')    || 'full';
   const customPrompt = document.getElementById('customPromptInput')?.value || '';
 
-  // ── Route to Ollama if selected ──────────────────────────────────────
+  // ── Ollama: no screenshot needed, uses Custom Prompt box ──────────────
   if (backend === 'ollama') {
     await analyzeWithOllama(lang, mode, customPrompt);
     return;
   }
 
-  // ── Gemini path ───────────────────────────────────────────────────────
+  // ── Gemini: screenshot required ───────────────────────────────────────
+  if (!screenshots.length) { showError('No screenshot. Click Capture Screen or press ⌘⇧S.'); return; }
   if (!settings.apiKey) { showError('No API key. Press ⌘⇧C to open Settings and add your Gemini key.'); return; }
 
   const model = getPill('modelGroup') || 'gemini-2.0-flash-lite';
