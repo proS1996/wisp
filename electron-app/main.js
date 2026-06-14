@@ -434,23 +434,37 @@ ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
 });
 
 ipcMain.handle('ollama-pipeline', async (event, { visionModel, coderModel, imageBase64, extractPrompt, solvePrompt }) => {
+  const fs   = require('fs');
+  const os   = require('os');
+  const path = require('path');
+  const { execSync } = require('child_process');
+
   try {
     overlayWindow?.webContents.send('ollama-pipeline-step', { step: 1, label: 'Reading screenshot with ' + visionModel.split(':')[0] + '...' });
-    console.log('[pipeline] calling vision model:', visionModel);
-    console.log('[pipeline] imageBase64 length:', imageBase64?.length, 'type:', typeof imageBase64);
-    console.log('[pipeline] imageBase64 prefix:', imageBase64?.substring(0, 30));
-    console.log('[pipeline] prompt:', extractPrompt);
 
-    // Strip data URI prefix if present (Ollama needs raw base64 only)
+    // Strip data URI prefix if present
     const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
-    console.log('[pipeline] cleanBase64 length:', cleanBase64?.length, 'prefix:', cleanBase64?.substring(0, 20));
+
+    // Resize screenshot to max 1024px wide using macOS sips — moondream times out on large retina images
+    let finalBase64 = cleanBase64;
+    try {
+      const tmpIn  = path.join(os.tmpdir(), 'aceprep_in_'  + Date.now() + '.png');
+      const tmpOut = path.join(os.tmpdir(), 'aceprep_out_' + Date.now() + '.png');
+      fs.writeFileSync(tmpIn, Buffer.from(cleanBase64, 'base64'));
+      execSync('sips -Z 1024 "' + tmpIn + '" --out "' + tmpOut + '"', { timeout: 10000 });
+      finalBase64 = fs.readFileSync(tmpOut).toString('base64');
+      fs.unlinkSync(tmpIn);
+      fs.unlinkSync(tmpOut);
+      console.log('[pipeline] resized:', cleanBase64.length, '->', finalBase64.length, 'chars');
+    } catch(resizeErr) {
+      console.warn('[pipeline] resize failed, using original:', resizeErr.message);
+    }
 
     const extractRes = await ollamaRequest('/api/generate', 'POST', {
-      model: visionModel, prompt: extractPrompt, images: [cleanBase64], stream: false,
+      model: visionModel, prompt: extractPrompt, images: [finalBase64], stream: false,
       options: { temperature: 0.1, num_predict: 2048 }
     });
-    console.log('[pipeline] vision response ok:', extractRes.ok, 'status:', extractRes.status, 'text length:', extractRes.body?.response?.length);
-    console.log('[pipeline] full response body keys:', Object.keys(extractRes.body || {}));
+    console.log('[pipeline] vision ok:', extractRes.ok, 'text length:', extractRes.body?.response?.length);
     if (!extractRes.ok) return { error: extractRes.body?.error || 'Vision model error: ' + extractRes.status };
     const extractedText = (extractRes.body.response || '').trim();
     console.log('[pipeline] extracted text preview:', extractedText.substring(0, 200));
