@@ -389,12 +389,25 @@ ipcMain.handle('ollama-status', async () => {
   try {
     const r = await ollamaRequest('/api/tags', 'GET');
     if (!r.ok) return { running: false, visionModels: [], coderModels: [] };
-    const all = (r.body.models || []).map(m => ({ name: m.name, size: m.size }));
-    const visionModels = all.filter(m => /llava|llama3\.2-vision|bakllava|moondream|minicpm-v/i.test(m.name));
-    const coderModels  = all.filter(m => /qwen|coder|codellama|deepseek-coder|starcoder|js-interviewer/i.test(m.name));
+    const all = (r.body.models || []).map(m => ({
+      name: m.name,
+      size: m.size,
+      capabilities: m.capabilities || []
+    }));
+    // Use capabilities array from Ollama API (most reliable)
+    const visionModels = all.filter(m =>
+      m.capabilities.includes('vision') ||
+      /llava|llama3\.2-vision|bakllava|moondream|minicpm-v/i.test(m.name)
+    );
+    const coderModels = all.filter(m =>
+      !m.capabilities.includes('vision') && (
+        /qwen|coder|codellama|deepseek-coder|starcoder|js-interviewer/i.test(m.name) ||
+        m.capabilities.includes('completion')
+      ) && !/llava|llama3\.2-vision|bakllava|moondream|minicpm-v/i.test(m.name)
+    );
     return { running: true, visionModels, coderModels, all };
-  } catch {
-    return { running: false, visionModels: [], coderModels: [], all: [] };
+  } catch (e) {
+    return { running: false, visionModels: [], coderModels: [], all: [], error: e.message };
   }
 });
 

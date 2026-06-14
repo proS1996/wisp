@@ -515,11 +515,17 @@ async function init() {
   // Restore backend
   const backend = settings.backend || 'gemini';
   if (backend === 'ollama') {
-    activatePill('backendGroup', 'ollama');
+    // activate pill
+    document.querySelectorAll('#backendGroup .pill').forEach(b => {
+      b.classList.toggle('active', b.dataset.val === 'ollama');
+    });
     document.getElementById('geminiSection').style.display = 'none';
     document.getElementById('ollamaSection').style.display = 'block';
-    refreshOllamaStatus();
+    // small delay to ensure DOM is visible before IPC call
+    setTimeout(() => refreshOllamaStatus(), 150);
   } else {
+    document.getElementById('geminiSection').style.display = 'block';
+    document.getElementById('ollamaSection').style.display = 'none';
     if (settings.apiKey) loadModels(settings.apiKey, settings.model);
     else renderModelPills(DEFAULT_MODELS, settings.model);
   }
@@ -544,45 +550,50 @@ let ollamaVisionModels = [];
 let ollamaCoderModels  = [];
 
 async function refreshOllamaStatus() {
-  const dot         = document.getElementById('ollamaDot');
-  const text        = document.getElementById('ollamaStatusText');
-  const notRunning  = document.getElementById('ollamaNotRunning');
-  const visionRow   = document.getElementById('ollamaVisionRow');
-  const coderRow    = document.getElementById('ollamaCoderRow');
+  const dot              = document.getElementById('ollamaDot');
+  const text             = document.getElementById('ollamaStatusText');
+  const notRunning       = document.getElementById('ollamaNotRunning');
+  const visionRow        = document.getElementById('ollamaVisionRow');
+  const coderRow         = document.getElementById('ollamaCoderRow');
   const modelfileSection = document.getElementById('ollamaModelfileSection');
 
-  dot.style.background = 'var(--muted)';
+  dot.style.background = '#888';
   text.textContent = 'Checking Ollama…';
   notRunning.style.display = 'none';
-  visionRow.style.display = 'none';
-  coderRow.style.display = 'none';
+  if (visionRow) visionRow.style.display = 'none';
+  if (coderRow)  coderRow.style.display  = 'none';
   if (modelfileSection) modelfileSection.style.display = 'none';
 
-  const status = await window.electronAPI.ollamaStatus();
-
-  if (!status.running) {
-    dot.style.background = 'var(--danger)';
-    text.textContent = 'Ollama not running';
-    notRunning.style.display = 'block';
+  let status;
+  try {
+    status = await window.electronAPI.ollamaStatus();
+  } catch(e) {
+    dot.style.background = 'red';
+    text.textContent = 'IPC error: ' + e.message;
     return;
   }
 
-  dot.style.background = 'var(--accent2)';
+  if (!status || !status.running) {
+    dot.style.background = '#e05252';
+    text.textContent = 'Ollama not running — run: ollama serve';
+    if (notRunning) notRunning.style.display = 'block';
+    return;
+  }
+
+  dot.style.background = '#3ecf8e';
   ollamaVisionModels = status.visionModels || [];
   ollamaCoderModels  = status.coderModels  || [];
 
   const total = ollamaVisionModels.length + ollamaCoderModels.length;
-  if (total === 0) {
-    text.textContent = 'Ollama running — download models below';
-  } else {
-    text.textContent = 'Ollama ready · ' + ollamaVisionModels.length + ' vision, ' + ollamaCoderModels.length + ' coder';
-  }
+  text.textContent = total === 0
+    ? 'Ollama running — download models below'
+    : '✔ Ollama ready · ' + ollamaVisionModels.length + ' vision · ' + ollamaCoderModels.length + ' coder';
 
-  if (ollamaVisionModels.length > 0) {
+  if (ollamaVisionModels.length > 0 && visionRow) {
     visionRow.style.display = 'flex';
     renderModelPillGroup('ollamaVisionGroup', ollamaVisionModels, settings.ollamaVisionModel, 'ollamaVisionModel');
   }
-  if (ollamaCoderModels.length > 0) {
+  if (ollamaCoderModels.length > 0 && coderRow) {
     coderRow.style.display = 'flex';
     renderModelPillGroup('ollamaCoderGroup', ollamaCoderModels, settings.ollamaCoderModel, 'ollamaCoderModel');
     if (modelfileSection) modelfileSection.style.display = 'block';
