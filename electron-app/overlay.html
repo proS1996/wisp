@@ -4,32 +4,28 @@
 <meta charset="UTF-8">
 <title>AcePrep AI</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  * { margin:0; padding:0; box-sizing:border-box; }
   :root {
-    --bg: rgba(10,10,14,0.92);
+    --bg:      rgba(10,10,14,0.92);
     --surface: rgba(22,22,28,0.95);
-    --surface2: rgba(30,30,38,0.95);
-    --surface3: rgba(38,38,48,0.95);
-    --border: rgba(255,255,255,0.08);
+    --surface2:rgba(30,30,38,0.95);
+    --surface3:rgba(38,38,48,0.95);
+    --border:  rgba(255,255,255,0.08);
     --border2: rgba(255,255,255,0.14);
-    --text: #f0f0f4;
-    --muted: #8b8b99;
-    --accent: #7c6ff7;
+    --text:    #f0f0f4;
+    --muted:   #8b8b99;
+    --accent:  #7c6ff7;
     --accent2: #5dd3b0;
-    --danger: #f05f5f;
-    --mono: 'SF Mono','Fira Code',monospace;
+    --danger:  #f05f5f;
+    --mono:    'SF Mono','Fira Code',monospace;
   }
-  html, body { width:100%; height:100%; background:transparent; overflow:hidden; user-select:none; -webkit-user-select:none; }
+  html,body { width:100%; height:100%; background:transparent; overflow:hidden; user-select:none; -webkit-user-select:none; }
 
   .overlay {
-    width:100%; height:100vh;
-    background:var(--bg);
-    border-radius:14px;
-    border:1px solid var(--border2);
-    display:flex; flex-direction:column;
-    overflow:hidden;
-    backdrop-filter:blur(20px);
-    -webkit-backdrop-filter:blur(20px);
+    width:100%; height:100vh; background:var(--bg);
+    border-radius:14px; border:1px solid var(--border2);
+    display:flex; flex-direction:column; overflow:hidden;
+    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
     font-family:-apple-system,BlinkMacSystemFont,sans-serif;
   }
 
@@ -37,14 +33,11 @@
   .titlebar {
     -webkit-app-region:drag;
     display:flex; align-items:center; justify-content:space-between;
-    padding:8px 12px;
-    border-bottom:1px solid var(--border);
-    background:var(--surface);
-    border-radius:14px 14px 0 0;
-    flex-shrink:0;
+    padding:8px 12px; border-bottom:1px solid var(--border);
+    background:var(--surface); border-radius:14px 14px 0 0; flex-shrink:0;
   }
   .title-left { display:flex; align-items:center; gap:8px; }
-  .dot { width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 6px var(--accent); }
+  .dot-accent { width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 6px var(--accent); }
   .title { font-size:12px; font-weight:600; color:var(--muted); letter-spacing:.04em; }
   .title-actions { display:flex; gap:5px; -webkit-app-region:no-drag; }
   .icon-btn {
@@ -57,202 +50,102 @@
 
   /* CONTENT */
   .content { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.1) transparent; }
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); border-radius:10px; }
 
   /* SCREENSHOT STRIP */
   .ss-empty {
-    border:1.5px dashed var(--border2);
-    border-radius:9px; padding:14px;
-    text-align:center; cursor:pointer;
-    transition:all .15s; -webkit-app-region:no-drag;
+    border:1.5px dashed var(--border2); border-radius:9px; padding:14px;
+    text-align:center; cursor:pointer; transition:all .15s; -webkit-app-region:no-drag;
   }
   .ss-empty:hover { border-color:var(--accent); background:rgba(124,111,247,.07); }
   .ss-empty-label { font-size:12px; color:var(--muted); }
-  .ss-empty-label kbd {
-    background:var(--surface2); border:1px solid var(--border2);
-    border-radius:3px; padding:1px 5px; font-size:10px;
-    font-family:var(--mono); color:var(--text);
-  }
-
-  .ss-strip {
-    background:var(--surface2); border:1px solid var(--border2);
-    border-radius:9px; padding:8px;
-    display:none; align-items:center; gap:7px; flex-wrap:wrap;
-    -webkit-app-region:no-drag;
-  }
+  .ss-empty-label kbd { background:var(--surface2); border:1px solid var(--border2); border-radius:3px; padding:1px 5px; font-size:10px; font-family:var(--mono); color:var(--text); }
+  .ss-strip { background:var(--surface2); border:1px solid var(--border2); border-radius:9px; padding:8px; display:none; align-items:center; gap:7px; flex-wrap:wrap; -webkit-app-region:no-drag; }
   .ss-strip.show { display:flex; }
-  .ss-thumb {
-    position:relative; width:58px; height:42px;
-    border-radius:6px; overflow:hidden;
-    border:1.5px solid var(--border2); flex-shrink:0;
-    transition:border-color .15s;
-  }
+  .ss-thumb { position:relative; width:58px; height:42px; border-radius:6px; overflow:hidden; border:1.5px solid var(--border2); flex-shrink:0; transition:border-color .15s; }
   .ss-thumb:hover { border-color:var(--accent); }
   .ss-thumb img { width:100%; height:100%; object-fit:cover; display:block; background:#000; }
-  .ss-num {
-    position:absolute; top:2px; left:3px;
-    font-size:8px; font-weight:700; color:#fff;
-    background:rgba(0,0,0,.6); border-radius:3px; padding:0 3px; line-height:14px;
-  }
-  .ss-del {
-    position:absolute; top:2px; right:2px;
-    width:14px; height:14px; border-radius:3px;
-    background:rgba(240,95,95,.85); border:none; color:#fff;
-    font-size:9px; cursor:pointer; display:none;
-    align-items:center; justify-content:center;
-    -webkit-app-region:no-drag;
-  }
+  .ss-num { position:absolute; top:2px; left:3px; font-size:8px; font-weight:700; color:#fff; background:rgba(0,0,0,.6); border-radius:3px; padding:0 3px; line-height:14px; }
+  .ss-del { position:absolute; top:2px; right:2px; width:14px; height:14px; border-radius:3px; background:rgba(240,95,95,.85); border:none; color:#fff; font-size:9px; cursor:pointer; display:none; align-items:center; justify-content:center; -webkit-app-region:no-drag; }
   .ss-thumb:hover .ss-del { display:flex; }
-  .ss-add {
-    padding:5px 10px; background:var(--surface3);
-    border:1px dashed var(--border2); border-radius:6px;
-    color:var(--muted); font-size:10px; font-weight:600;
-    cursor:pointer; transition:all .15s; -webkit-app-region:no-drag;
-    font-family:-apple-system,sans-serif; white-space:nowrap;
-  }
+  .ss-add { padding:5px 10px; background:var(--surface3); border:1px dashed var(--border2); border-radius:6px; color:var(--muted); font-size:10px; font-weight:600; cursor:pointer; transition:all .15s; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; white-space:nowrap; }
   .ss-add:hover { border-color:var(--accent); color:var(--accent); }
 
   /* PILLS */
   .setting-row { display:flex; align-items:center; gap:8px; }
   .setting-label { font-size:9px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; width:48px; flex-shrink:0; }
   .pill-group { display:flex; gap:4px; flex-wrap:wrap; -webkit-app-region:no-drag; }
-  .pill {
-    font-size:10px; font-weight:500; padding:3px 9px;
-    border-radius:20px; border:1px solid var(--border2);
-    background:var(--surface2); color:var(--muted);
-    cursor:pointer; transition:all .15s;
-    -webkit-app-region:no-drag; font-family:-apple-system,sans-serif;
-    white-space:nowrap;
-  }
+  .pill { font-size:10px; font-weight:500; padding:3px 9px; border-radius:20px; border:1px solid var(--border2); background:var(--surface2); color:var(--muted); cursor:pointer; transition:all .15s; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; white-space:nowrap; }
   .pill:hover { color:var(--text); border-color:rgba(255,255,255,.25); }
   .pill.active { background:rgba(124,111,247,.2); border-color:var(--accent); color:var(--accent); font-weight:600; }
 
   /* BUTTONS */
   .btn-row { display:flex; gap:7px; -webkit-app-region:no-drag; }
-  .analyze-btn {
-    flex:1; padding:9px; background:var(--accent); border:none;
-    border-radius:8px; color:#fff; font-size:13px; font-weight:600;
-    cursor:pointer; transition:all .15s; -webkit-app-region:no-drag;
-    font-family:-apple-system,sans-serif;
-  }
+  .analyze-btn { flex:1; padding:9px; background:var(--accent); border:none; border-radius:8px; color:#fff; font-size:13px; font-weight:600; cursor:pointer; transition:all .15s; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; }
   .analyze-btn:hover { background:#8f84f9; }
   .analyze-btn:active { transform:scale(.98); }
   .analyze-btn:disabled { opacity:.4; cursor:not-allowed; transform:none; }
-
-  .reset-btn {
-    padding:9px 13px; background:var(--surface2);
-    border:1px solid var(--border2); border-radius:8px;
-    color:var(--muted); font-size:12px; font-weight:600;
-    cursor:pointer; transition:all .2s cubic-bezier(.34,1.56,.64,1);
-    -webkit-app-region:no-drag; font-family:-apple-system,sans-serif;
-    white-space:nowrap; opacity:0; pointer-events:none; transform:scale(.92);
-  }
+  .reset-btn { padding:9px 13px; background:var(--surface2); border:1px solid var(--border2); border-radius:8px; color:var(--muted); font-size:12px; font-weight:600; cursor:pointer; transition:all .2s cubic-bezier(.34,1.56,.64,1); -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; white-space:nowrap; opacity:0; pointer-events:none; transform:scale(.92); }
   .reset-btn.show { opacity:1; pointer-events:auto; transform:scale(1); }
   .reset-btn:hover { background:rgba(240,95,95,.1); border-color:rgba(240,95,95,.35); color:var(--danger); }
 
+  /* OLLAMA STATUS */
+  .ollama-status { background:var(--surface2); border:1px solid var(--border2); border-radius:8px; padding:8px 10px; }
+  .ollama-status-row { display:flex; align-items:center; gap:7px; }
+  .ollama-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); flex-shrink:0; transition:background .3s; }
+  .ollama-info-box { background:rgba(124,111,247,0.08); border:1px solid rgba(124,111,247,0.2); border-radius:7px; padding:8px 10px; font-size:9px; color:var(--muted); line-height:1.8; }
+  .check-btn { font-size:9px; color:var(--muted); background:var(--surface3); border:1px solid var(--border2); border-radius:4px; padding:2px 7px; cursor:pointer; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; }
+  .check-btn:hover { color:var(--text); }
+
+  /* CUSTOM PROMPT */
+  .prompt-toggle { display:flex; align-items:center; justify-content:space-between; cursor:pointer; -webkit-app-region:no-drag; padding:5px 0; }
+  .prompt-toggle-left { display:flex; align-items:center; gap:6px; }
+  .prompt-label { font-size:9px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .prompt-badge { font-size:8px; font-weight:700; padding:1px 6px; background:rgba(124,111,247,.2); border:1px solid rgba(124,111,247,.4); border-radius:20px; color:var(--accent); display:none; }
+  .prompt-badge.show { display:inline-block; }
+  .prompt-chevron { font-size:9px; color:var(--muted); transition:transform .2s; }
+  .prompt-chevron.open { transform:rotate(180deg); }
+  .prompt-body { display:none; flex-direction:column; gap:6px; -webkit-app-region:no-drag; }
+  .prompt-body.show { display:flex; }
+  .prompt-presets { display:flex; gap:4px; flex-wrap:wrap; }
+  .preset-btn { font-size:9px; font-weight:600; padding:3px 8px; border-radius:20px; border:1px solid var(--border2); background:var(--surface2); color:var(--muted); cursor:pointer; transition:all .15s; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; white-space:nowrap; }
+  .preset-btn:hover { color:var(--text); border-color:rgba(255,255,255,.25); }
+  .preset-btn.active { background:rgba(124,111,247,.18); border-color:var(--accent); color:var(--accent); }
+  .prompt-textarea { width:100%; min-height:72px; max-height:140px; background:var(--surface2); border:1px solid var(--border2); border-radius:7px; padding:8px 10px; color:var(--text); font-size:11px; font-family:-apple-system,sans-serif; line-height:1.5; outline:none; resize:vertical; -webkit-app-region:no-drag; -webkit-user-select:text; user-select:text; transition:border-color .15s; }
+  .prompt-textarea:focus { border-color:var(--accent); }
+  .prompt-textarea::placeholder { color:var(--muted); }
+  .prompt-footer { display:flex; align-items:center; justify-content:space-between; }
+  .prompt-clear { font-size:9px; color:var(--muted); background:none; border:none; cursor:pointer; padding:2px 4px; border-radius:4px; transition:color .15s; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; }
+  .prompt-clear:hover { color:var(--danger); }
+  .prompt-chars { font-size:9px; color:var(--muted); font-family:var(--mono); }
+
   /* RESULTS */
   .result-area { font-size:12px; line-height:1.65; -webkit-user-select:text; user-select:text; }
-  .section-head {
-    font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
-    color:var(--muted); margin:10px 0 5px;
-    display:flex; align-items:center; gap:6px;
-  }
+  .section-head { font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:10px 0 5px; display:flex; align-items:center; gap:6px; }
   .section-head::after { content:''; flex:1; height:1px; background:var(--border); }
-  .result-card {
-    background:var(--surface2); border:1px solid var(--border);
-    border-radius:8px; padding:10px 12px; color:var(--text);
-    font-size:12px; line-height:1.7;
-  }
+  .result-card { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; color:var(--text); font-size:12px; line-height:1.7; }
   .code-block { background:#07070a; border:1px solid var(--border2); border-radius:8px; overflow:hidden; }
-  .code-header {
-    display:flex; align-items:center; justify-content:space-between;
-    padding:6px 10px; border-bottom:1px solid var(--border); background:var(--surface);
-  }
+  .code-header { display:flex; align-items:center; justify-content:space-between; padding:6px 10px; border-bottom:1px solid var(--border); background:var(--surface); }
   .code-lang { font-size:10px; font-weight:700; color:var(--accent); letter-spacing:.06em; }
-  .copy-btn {
-    font-size:10px; color:var(--muted); background:none; border:none;
-    cursor:pointer; padding:2px 6px; border-radius:4px; transition:color .15s;
-    -webkit-app-region:no-drag;
-  }
+  .copy-btn { font-size:10px; color:var(--muted); background:none; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:color .15s; -webkit-app-region:no-drag; }
   .copy-btn:hover { color:var(--text); }
   pre { padding:12px; overflow-x:auto; font-size:11px; font-family:var(--mono); line-height:1.6; color:#c9d1d9; -webkit-user-select:text; user-select:text; }
   .cb-row { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
   .cb { font-size:10px; padding:3px 8px; border-radius:20px; font-weight:600; font-family:var(--mono); }
   .cb-t { background:rgba(124,111,247,.12); color:var(--accent); border:1px solid rgba(124,111,247,.25); }
   .cb-s { background:rgba(93,211,176,.1); color:var(--accent2); border:1px solid rgba(93,211,176,.2); }
-
   .thinking { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; padding:4px 0; }
-  .dots span {
-    display:inline-block; width:5px; height:5px; border-radius:50%;
-    background:var(--accent); opacity:.3; animation:pulse 1.2s ease-in-out infinite; margin-right:3px;
-  }
+  .dots span { display:inline-block; width:5px; height:5px; border-radius:50%; background:var(--accent); opacity:.3; animation:pulse 1.2s ease-in-out infinite; margin-right:3px; }
   .dots span:nth-child(2) { animation-delay:.2s; }
   .dots span:nth-child(3) { animation-delay:.4s; }
   @keyframes pulse { 0%,100%{opacity:.3;transform:scale(1)} 50%{opacity:1;transform:scale(1.3)} }
-
   .error-msg { background:rgba(240,95,95,.08); border:1px solid rgba(240,95,95,.2); border-radius:7px; padding:8px 10px; font-size:11px; color:var(--danger); line-height:1.6; }
-
   .shortcut-hint { font-size:10px; color:var(--muted); text-align:center; padding-top:4px; }
   .shortcut-hint kbd { background:var(--surface2); border:1px solid var(--border2); border-radius:3px; padding:1px 5px; font-size:9px; font-family:var(--mono); color:var(--text); }
 
-  /* ── CUSTOM PROMPT ───────────────────────────────────────── */
-  .prompt-toggle {
-    display:flex; align-items:center; justify-content:space-between;
-    cursor:pointer; -webkit-app-region:no-drag;
-    padding:5px 0;
-  }
-  .prompt-toggle-left { display:flex; align-items:center; gap:6px; }
-  .prompt-toggle-label { font-size:9px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
-  .prompt-active-badge {
-    font-size:8px; font-weight:700; padding:1px 6px;
-    background:rgba(124,111,247,.2); border:1px solid rgba(124,111,247,.4);
-    border-radius:20px; color:var(--accent); display:none;
-  }
-  .prompt-active-badge.show { display:inline-block; }
-  .prompt-chevron { font-size:9px; color:var(--muted); transition:transform .2s; }
-  .prompt-chevron.open { transform:rotate(180deg); }
-
-  .prompt-body {
-    display:none; flex-direction:column; gap:6px;
-    -webkit-app-region:no-drag;
-  }
-  .prompt-body.show { display:flex; }
-
-  .prompt-presets { display:flex; gap:4px; flex-wrap:wrap; }
-  .preset-btn {
-    font-size:9px; font-weight:600; padding:3px 8px;
-    border-radius:20px; border:1px solid var(--border2);
-    background:var(--surface2); color:var(--muted);
-    cursor:pointer; transition:all .15s; -webkit-app-region:no-drag;
-    font-family:-apple-system,sans-serif; white-space:nowrap;
-  }
-  .preset-btn:hover { color:var(--text); border-color:rgba(255,255,255,.25); }
-  .preset-btn.active { background:rgba(124,111,247,.18); border-color:var(--accent); color:var(--accent); }
-
-  .prompt-textarea {
-    width:100%; min-height:64px; max-height:120px;
-    background:var(--surface2); border:1px solid var(--border2);
-    border-radius:7px; padding:8px 10px;
-    color:var(--text); font-size:11px;
-    font-family:-apple-system,sans-serif;
-    line-height:1.5; outline:none; resize:vertical;
-    -webkit-app-region:no-drag;
-    -webkit-user-select:text; user-select:text;
-    transition:border-color .15s;
-  }
-  .prompt-textarea:focus { border-color:var(--accent); }
-  .prompt-textarea::placeholder { color:var(--muted); }
-  .prompt-footer { display:flex; align-items:center; justify-content:space-between; }
-  .prompt-clear {
-    font-size:9px; color:var(--muted); background:none; border:none;
-    cursor:pointer; padding:2px 4px; border-radius:4px;
-    transition:color .15s; -webkit-app-region:no-drag;
-    font-family:-apple-system,sans-serif;
-  }
-  .prompt-clear:hover { color:var(--danger); }
-  .prompt-chars { font-size:9px; color:var(--muted); font-family:var(--mono); }
-
-  ::-webkit-scrollbar { width:4px; }
-  ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); border-radius:10px; }
+  /* ZOOM TOAST */
+  #zoomToast { position:fixed; bottom:36px; left:50%; transform:translateX(-50%) scale(0.8); background:rgba(22,22,28,0.96); border:1px solid var(--border2); border-radius:20px; padding:4px 14px; font-size:11px; font-weight:600; color:var(--text); pointer-events:none; opacity:0; transition:opacity .15s,transform .15s; z-index:999; white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -260,7 +153,7 @@
 
   <div class="titlebar">
     <div class="title-left">
-      <div class="dot"></div>
+      <div class="dot-accent"></div>
       <span class="title">AcePrep AI</span>
     </div>
     <div class="title-actions">
@@ -271,7 +164,7 @@
 
   <div class="content">
 
-    <!-- SCREENSHOT -->
+    <!-- SCREENSHOT (Gemini only) -->
     <div id="ssEmpty" class="ss-empty" onclick="takeScreenshot()">
       <div class="ss-empty-label">📸 &nbsp;Capture Screen &nbsp;<kbd>⌘⇧S</kbd></div>
     </div>
@@ -280,16 +173,16 @@
       <button class="ss-add" onclick="takeScreenshot()">+ Add &nbsp;<kbd style="background:var(--surface2);border:1px solid var(--border2);border-radius:3px;padding:1px 4px;font-size:9px;font-family:var(--mono);color:var(--text)">⌘⇧S</kbd></button>
     </div>
 
-    <!-- BACKEND TOGGLE -->
+    <!-- BACKEND -->
     <div class="setting-row">
       <span class="setting-label">Backend</span>
       <div class="pill-group" id="backendGroup">
-        <button class="pill active" data-val="gemini" onclick="setBackend('gemini',this)">&#9729; Gemini</button>
-        <button class="pill"        data-val="ollama" onclick="setBackend('ollama',this)">&#128187; Ollama (Free)</button>
+        <button class="pill active" data-val="gemini" onclick="setBackend('gemini',this)">☁ Gemini</button>
+        <button class="pill"        data-val="ollama" onclick="setBackend('ollama',this)">🖥 Ollama (Free)</button>
       </div>
     </div>
 
-    <!-- GEMINI MODELS -->
+    <!-- GEMINI MODEL -->
     <div id="geminiSection">
       <div class="setting-row">
         <span class="setting-label">Model</span>
@@ -300,63 +193,45 @@
     </div>
 
     <!-- OLLAMA SECTION -->
-    <div id="ollamaSection" style="display:none;">
+    <div id="ollamaSection" style="display:none;display:flex;flex-direction:column;gap:6px;">
 
-      <!-- Status -->
-      <div style="background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;margin-bottom:6px;">
-        <div style="display:flex;align-items:center;gap:7px;">
-          <span id="ollamaDot" style="width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:background .3s;"></span>
+      <div class="ollama-status">
+        <div class="ollama-status-row">
+          <span class="ollama-dot" id="ollamaDot"></span>
           <span id="ollamaStatusText" style="font-size:10px;color:var(--muted);flex:1;">Checking Ollama…</span>
-          <button class="change-btn" onclick="refreshOllamaStatus()">↻ Check</button>
+          <button class="check-btn" onclick="refreshOllamaStatus()">↻ Check</button>
         </div>
-        <div id="ollamaNotRunning" style="display:none;margin-top:8px;font-size:9px;color:var(--muted);line-height:1.8;">
-          Ollama not running. Install from <strong style="color:var(--accent)">ollama.com</strong> then run in Terminal:<br>
+        <div id="ollamaNotRunning" style="display:none;margin-top:7px;font-size:9px;color:var(--muted);line-height:1.8;">
+          Ollama not running. Install from <strong style="color:var(--accent)">ollama.com</strong> then:<br>
           <code style="background:var(--surface3);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:9px;">ollama serve</code>
         </div>
       </div>
 
-      <!-- How to use hint -->
-      <div id="ollamaHowTo" style="background:rgba(124,111,247,0.08);border:1px solid rgba(124,111,247,0.25);border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:9px;color:var(--muted);line-height:1.8;">
-        <strong style="color:var(--accent);">How to use:</strong><br>
-        1. Type your JS question in <strong style="color:var(--text)">Custom Prompt</strong> below<br>
-        2. Hit <strong style="color:var(--text)">Analyze</strong> — qwen solves it locally<br>
-        3. No screenshots needed &middot; No internet &middot; No limits
+      <div class="ollama-info-box">
+        <strong style="color:var(--accent)">How to use Ollama mode:</strong><br>
+        Type your JS question in <strong style="color:var(--text)">Custom Prompt</strong> below → hit Analyze.<br>
+        No screenshot needed · No internet · No limits · 100% local
       </div>
 
-      <!-- Vision model selector (hidden — not needed) -->
-      <div class="setting-row" id="ollamaVisionRow" style="display:none;">
-        <span class="setting-label" style="font-size:8px;width:42px;">Vision</span>
-        <div class="pill-group" id="ollamaVisionGroup"></div>
-      </div>
-
-      <!-- Coder model selector -->
       <div class="setting-row" id="ollamaCoderRow" style="display:none;">
-        <span class="setting-label" style="font-size:8px;width:42px;">Coder</span>
+        <span class="setting-label" style="font-size:8px;">Model</span>
         <div class="pill-group" id="ollamaCoderGroup"></div>
       </div>
 
-      <!-- JS Interviewer modelfile -->
-      <div id="ollamaModelfileSection" style="display:none;background:rgba(93,211,176,0.07);border:1px solid rgba(93,211,176,0.2);border-radius:8px;padding:8px 10px;margin-top:4px;">
-        <div style="font-size:9px;font-weight:700;color:var(--accent2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">⚡ JS Interviewer Mode</div>
-        <div style="font-size:9px;color:var(--muted);line-height:1.6;margin-bottom:6px;">Bakes a JS-only expert system prompt permanently into your coder model.</div>
-        <button class="save-btn" style="font-size:10px;padding:5px 10px;width:100%;" id="createModelfileBtn" onclick="createJsInterviewer()">⚡ Create js-interviewer model</button>
+      <div id="ollamaModelfileSection" style="display:none;background:rgba(93,211,176,0.07);border:1px solid rgba(93,211,176,0.2);border-radius:8px;padding:8px 10px;">
+        <div style="font-size:9px;font-weight:700;color:var(--accent2);margin-bottom:4px;">⚡ JS Expert Mode</div>
+        <div style="font-size:9px;color:var(--muted);line-height:1.6;margin-bottom:6px;">Creates <code style="font-family:var(--mono)">js-interviewer</code> — a model with JS interview prompt baked in permanently.</div>
+        <button id="createModelfileBtn" onclick="createJsInterviewer()" style="width:100%;padding:5px 10px;background:rgba(93,211,176,0.15);border:1px solid rgba(93,211,176,0.3);border-radius:6px;color:var(--accent2);font-size:10px;font-weight:600;cursor:pointer;font-family:-apple-system,sans-serif;">⚡ Create js-interviewer</button>
         <div id="modelfileStatus" style="display:none;font-size:9px;margin-top:5px;"></div>
       </div>
 
-      <!-- Download models -->
-      <div id="ollamaPullSection" style="margin-top:6px;">
-        <div style="font-size:9px;color:var(--muted);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;">Download models</div>
-        <div style="font-size:9px;color:var(--muted);margin-bottom:3px;">Vision (reads screenshots)</div>
-        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
-          <button class="preset-btn" onclick="pullModel('llava:7b')">llava:7b <span style="color:var(--muted)">4GB ★ best</span></button>
-          <button class="preset-btn" onclick="pullModel('moondream')">moondream <span style="color:var(--muted)">1GB</span></button>
-        </div>
-        <div style="font-size:9px;color:var(--muted);margin-bottom:3px;">Coder (solves JS)</div>
-        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
+      <div id="ollamaPullSection">
+        <div style="font-size:9px;color:var(--muted);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;">Need a model?</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
           <button class="preset-btn" onclick="pullModel('qwen2.5-coder:1.5b')">qwen2.5-coder:1.5b <span style="color:var(--muted)">900MB</span></button>
           <button class="preset-btn" onclick="pullModel('qwen2.5-coder:3b')">qwen2.5-coder:3b <span style="color:var(--muted)">1.9GB</span></button>
         </div>
-        <div id="pullProgress" style="display:none;">
+        <div id="pullProgress" style="display:none;margin-top:6px;">
           <div style="font-size:10px;color:var(--accent);margin-bottom:3px;" id="pullStatus">Pulling…</div>
           <div style="background:var(--surface3);border-radius:4px;height:4px;overflow:hidden;">
             <div id="pullBar" style="height:100%;background:var(--accent);width:0%;transition:width .3s;border-radius:4px;"></div>
@@ -370,11 +245,11 @@
     <div class="setting-row">
       <span class="setting-label">Lang</span>
       <div class="pill-group" id="langGroup">
-        <button class="pill active" data-val="Python"     onclick="setPill('langGroup',this)">Python</button>
-        <button class="pill"        data-val="JavaScript" onclick="setPill('langGroup',this)">JS</button>
-        <button class="pill"        data-val="Java"       onclick="setPill('langGroup',this)">Java</button>
-        <button class="pill"        data-val="C++"        onclick="setPill('langGroup',this)">C++</button>
-        <button class="pill"        data-val="Go"         onclick="setPill('langGroup',this)">Go</button>
+        <button class="pill" data-val="JavaScript" onclick="setPill('langGroup',this)">JS</button>
+        <button class="pill" data-val="Python"     onclick="setPill('langGroup',this)">Python</button>
+        <button class="pill" data-val="Java"        onclick="setPill('langGroup',this)">Java</button>
+        <button class="pill" data-val="C++"         onclick="setPill('langGroup',this)">C++</button>
+        <button class="pill" data-val="Go"          onclick="setPill('langGroup',this)">Go</button>
       </div>
     </div>
 
@@ -391,22 +266,21 @@
     <div style="-webkit-app-region:no-drag;">
       <div class="prompt-toggle" onclick="togglePromptPanel()">
         <div class="prompt-toggle-left">
-          <span class="prompt-toggle-label">Custom Prompt</span>
-          <span class="prompt-active-badge" id="promptBadge">ACTIVE</span>
+          <span class="prompt-label">Custom Prompt</span>
+          <span class="prompt-badge" id="promptBadge">ACTIVE</span>
         </div>
         <span class="prompt-chevron" id="promptChevron">▾</span>
       </div>
       <div class="prompt-body" id="promptBody">
         <div class="prompt-presets" id="presetGroup">
-          <button class="preset-btn" data-prompt="" onclick="applyPreset(this, '')">Default</button>
-          <button class="preset-btn" data-prompt="one-liner" onclick="applyPreset(this, 'one-liner')">One-liner</button>
-          <button class="preset-btn" data-prompt="direct-solution" onclick="applyPreset(this, 'direct-solution')">Direct Solution</button>
-          <button class="preset-btn" data-prompt="explain-only" onclick="applyPreset(this, 'explain-only')">Explain Only</button>
+          <button class="preset-btn" data-prompt="" onclick="applyPreset(this,'')">Default</button>
+          <button class="preset-btn" data-prompt="one-liner" onclick="applyPreset(this,'one-liner')">One-liner</button>
+          <button class="preset-btn" data-prompt="direct-solution" onclick="applyPreset(this,'direct-solution')">Code Only</button>
+          <button class="preset-btn" data-prompt="explain-only" onclick="applyPreset(this,'explain-only')">Explain</button>
         </div>
         <textarea class="prompt-textarea" id="customPromptInput"
-          placeholder="Type your custom instruction… e.g. 'Give me just the code, no explanation' or 'Explain like I'm a beginner'"
-          oninput="onPromptInput()"
-        ></textarea>
+          placeholder="Paste your JS question here (Ollama mode) or add custom instructions (Gemini mode)…"
+          oninput="onPromptInput()"></textarea>
         <div class="prompt-footer">
           <button class="prompt-clear" onclick="clearPrompt()">✕ Clear</button>
           <span class="prompt-chars" id="promptChars">0 chars</span>
@@ -435,7 +309,7 @@
     <!-- RESULT -->
     <div class="result-area" id="resultArea"></div>
 
-    <!-- HINT -->
+    <!-- SHORTCUTS -->
     <div class="shortcut-hint">
       <kbd>⌘⇧S</kbd> Screenshot &nbsp;·&nbsp;
       <kbd>⌘⇧↵</kbd> Analyze &nbsp;·&nbsp;
@@ -444,58 +318,47 @@
       <kbd>⌘⇧C</kbd> Settings
     </div>
 
-    <!-- ZOOM TOAST -->
-    <div id="zoomToast" style="
-      position:fixed; bottom:36px; left:50%; transform:translateX(-50%) scale(0.8);
-      background:rgba(22,22,28,0.96); border:1px solid var(--border2);
-      border-radius:20px; padding:4px 14px; font-size:11px; font-weight:600;
-      color:var(--text); pointer-events:none; opacity:0;
-      transition:opacity .15s, transform .15s; z-index:999;
-      white-space:nowrap;
-    "></div>
-
+    <div id="zoomToast"></div>
   </div>
 </div>
 
 <script>
 // ── STATE ─────────────────────────────────────────────────────────────────────
-let screenshots = [];
-let settings    = {};
+let screenshots      = [];
+let settings         = {};
+let ollamaCoderModels = [];
+let zoom             = 1;
 
 const DEFAULT_MODELS = [
-  { id:'gemini-2.0-flash-lite',        label:'2.0 Lite 🆓' },
-  { id:'gemini-2.0-flash',             label:'2.0 Flash' },
-  { id:'gemini-1.5-flash-8b',          label:'1.5 Flash 8B 🆓' },
-  { id:'gemini-1.5-flash',             label:'1.5 Flash' },
+  { id:'gemini-2.0-flash-lite', label:'2.0 Lite 🆓' },
+  { id:'gemini-2.0-flash',      label:'2.0 Flash' },
+  { id:'gemini-1.5-flash-8b',   label:'1.5 Flash 8B 🆓' },
+  { id:'gemini-1.5-flash',      label:'1.5 Flash' },
 ];
 
 const NICE_NAMES = {
-  // ── Gemini 2.5 ──────────────────────────────────────────
-  'gemini-2.5-pro':                       '2.5 Pro 🔑',
-  'gemini-2.5-pro-preview-06-05':         '2.5 Pro 🔑',
-  'gemini-2.5-pro-preview-05-06':         '2.5 Pro 🔑',
-  'gemini-2.5-flash':                     '2.5 Flash ⚡',
-  'gemini-2.5-flash-preview-05-20':       '2.5 Flash ⚡',
-  'gemini-2.5-flash-preview-04-17':       '2.5 Flash',
-  'gemini-2.5-flash-lite-preview-06-17':  '2.5 Lite 🆓',
-  // ── Gemini 2.0 ──────────────────────────────────────────
-  'gemini-2.0-flash':                     '2.0 Flash',
-  'gemini-2.0-flash-latest':              '2.0 Flash',
-  'gemini-2.0-flash-lite':               '2.0 Lite 🆓',
-  'gemini-2.0-flash-lite-latest':        '2.0 Lite 🆓',
-  'gemini-2.0-flash-exp':                '2.0 Flash Exp 🆓',
-  'gemini-2.0-flash-thinking-exp':       '2.0 Think Exp 🆓',
-  'gemini-2.0-flash-thinking-exp-01-21': '2.0 Think Exp 🆓',
-  // ── Gemini 1.5 ──────────────────────────────────────────
-  'gemini-1.5-flash':                    '1.5 Flash',
-  'gemini-1.5-flash-latest':             '1.5 Flash',
-  'gemini-1.5-flash-8b':                 '1.5 Flash 8B 🆓',
-  'gemini-1.5-flash-8b-latest':          '1.5 Flash 8B 🆓',
-  'gemini-1.5-pro':                      '1.5 Pro',
-  'gemini-1.5-pro-latest':               '1.5 Pro',
+  'gemini-2.5-pro':                      '2.5 Pro 🔑',
+  'gemini-2.5-pro-preview-06-05':        '2.5 Pro 🔑',
+  'gemini-2.5-pro-preview-05-06':        '2.5 Pro 🔑',
+  'gemini-2.5-flash':                    '2.5 Flash ⚡',
+  'gemini-2.5-flash-preview-05-20':      '2.5 Flash ⚡',
+  'gemini-2.5-flash-preview-04-17':      '2.5 Flash',
+  'gemini-2.5-flash-lite-preview-06-17': '2.5 Lite 🆓',
+  'gemini-2.0-flash':                    '2.0 Flash',
+  'gemini-2.0-flash-latest':             '2.0 Flash',
+  'gemini-2.0-flash-lite':              '2.0 Lite 🆓',
+  'gemini-2.0-flash-lite-latest':       '2.0 Lite 🆓',
+  'gemini-2.0-flash-exp':               '2.0 Flash Exp 🆓',
+  'gemini-2.0-flash-thinking-exp':      '2.0 Think Exp 🆓',
+  'gemini-1.5-flash':                   '1.5 Flash',
+  'gemini-1.5-flash-latest':            '1.5 Flash',
+  'gemini-1.5-flash-8b':                '1.5 Flash 8B 🆓',
+  'gemini-1.5-flash-8b-latest':         '1.5 Flash 8B 🆓',
+  'gemini-1.5-pro':                     '1.5 Pro',
+  'gemini-1.5-pro-latest':              '1.5 Pro',
 };
 
-// ── INIT ──────────────────────────────────────────────────────────────────────
+// ── INIT ─────────────────────────────────────────────────────────────────────
 async function init() {
   settings = await window.electronAPI.getSettings();
 
@@ -503,254 +366,190 @@ async function init() {
   if (settings.mode)     activatePill('modeGroup',    settings.mode);
   if (settings.opacity)  activatePill('opacityGroup', String(settings.opacity));
 
-  // Restore custom prompt
-  // Restore Ollama model selections into state
-  if (settings.ollamaVisionModel) settings.ollamaVisionModel = settings.ollamaVisionModel;
-  if (settings.ollamaCoderModel)  settings.ollamaCoderModel  = settings.ollamaCoderModel;
-
   if (settings.customPrompt) {
-    const ta = document.getElementById('customPromptInput');
-    ta.value = settings.customPrompt;
+    document.getElementById('customPromptInput').value = settings.customPrompt;
     onPromptInput();
   }
-
-  // Restore saved zoom
   if (settings.zoom) {
     zoom = settings.zoom;
     document.querySelector('.content').style.zoom = zoom;
   }
 
-  // Restore backend
   const backend = settings.backend || 'gemini';
   if (backend === 'ollama') {
-    // activate pill
-    document.querySelectorAll('#backendGroup .pill').forEach(b => {
-      b.classList.toggle('active', b.dataset.val === 'ollama');
-    });
-    document.getElementById('geminiSection').style.display = 'none';
-    document.getElementById('ollamaSection').style.display = 'block';
-    // small delay to ensure DOM is visible before IPC call
+    document.querySelectorAll('#backendGroup .pill').forEach(b => b.classList.toggle('active', b.dataset.val === 'ollama'));
+    showOllamaUI();
     setTimeout(() => refreshOllamaStatus(), 150);
   } else {
-    document.getElementById('geminiSection').style.display = 'block';
-    document.getElementById('ollamaSection').style.display = 'none';
+    showGeminiUI();
     if (settings.apiKey) loadModels(settings.apiKey, settings.model);
     else renderModelPills(DEFAULT_MODELS, settings.model);
   }
 }
 
-// ── BACKEND SWITCH ─────────────────────────────────────────────────────────────
+// ── BACKEND ───────────────────────────────────────────────────────────────────
+function showGeminiUI() {
+  document.getElementById('geminiSection').style.display = 'block';
+  document.getElementById('ollamaSection').style.display = 'none';
+  document.getElementById('ssEmpty').style.display = 'block';
+}
+
+function showOllamaUI() {
+  document.getElementById('geminiSection').style.display = 'none';
+  document.getElementById('ollamaSection').style.display = 'flex';
+  // Hide screenshot strip — not needed for Ollama
+  document.getElementById('ssEmpty').style.display = 'none';
+  document.getElementById('ssStrip').classList.remove('show');
+}
+
 function setBackend(val, btn) {
   setPill('backendGroup', btn);
   window.electronAPI.saveSettings({ backend: val });
   if (val === 'ollama') {
-    document.getElementById('geminiSection').style.display = 'none';
-    document.getElementById('ollamaSection').style.display = 'block';
+    showOllamaUI();
     refreshOllamaStatus();
-    // Auto-open custom prompt box and focus it
-    const body = document.getElementById('promptBody');
-    const chevron = document.getElementById('promptChevron');
-    if (body) body.classList.add('show');
-    if (chevron) chevron.classList.add('open');
+    // Open and focus prompt box
+    document.getElementById('promptBody').classList.add('show');
+    document.getElementById('promptChevron').classList.add('open');
     setTimeout(() => {
       const ta = document.getElementById('customPromptInput');
-      if (ta) { ta.focus(); ta.placeholder = 'Type your JS interview question here...'; }
-    }, 200);
+      if (ta) { ta.focus(); ta.placeholder = 'Paste your JS interview question here…'; }
+    }, 150);
   } else {
-    document.getElementById('geminiSection').style.display = 'block';
-    document.getElementById('ollamaSection').style.display = 'none';
-    // Reset placeholder
-    const ta = document.getElementById('customPromptInput');
-    if (ta) ta.placeholder = 'Type your custom instruction…';
+    showGeminiUI();
+    document.getElementById('customPromptInput').placeholder = 'Type a custom instruction… or leave empty for default';
   }
 }
 
 // ── OLLAMA ────────────────────────────────────────────────────────────────────
-let ollamaVisionModels = [];
-let ollamaCoderModels  = [];
-
 async function refreshOllamaStatus() {
-  console.log('[Ollama] refreshOllamaStatus called');
-
-  const dot              = document.getElementById('ollamaDot');
-  const text             = document.getElementById('ollamaStatusText');
-  const notRunning       = document.getElementById('ollamaNotRunning');
-  const visionRow        = document.getElementById('ollamaVisionRow');
-  const coderRow         = document.getElementById('ollamaCoderRow');
-  const modelfileSection = document.getElementById('ollamaModelfileSection');
-
-  console.log('[Ollama] DOM elements:', { dot:!!dot, text:!!text, visionRow:!!visionRow, coderRow:!!coderRow });
-
-  if (!dot || !text) {
-    console.error('[Ollama] Critical DOM elements missing! ollamaSection may not be visible.');
-    return;
-  }
+  const dot      = document.getElementById('ollamaDot');
+  const text     = document.getElementById('ollamaStatusText');
+  const notRun   = document.getElementById('ollamaNotRunning');
+  const coderRow = document.getElementById('ollamaCoderRow');
+  const mfSec    = document.getElementById('ollamaModelfileSection');
 
   dot.style.background = '#888';
   text.textContent = 'Checking Ollama…';
-  if (notRunning) notRunning.style.display = 'none';
-  if (visionRow)  visionRow.style.display  = 'none';
-  if (coderRow)   coderRow.style.display   = 'none';
-  if (modelfileSection) modelfileSection.style.display = 'none';
-
-  console.log('[Ollama] calling window.electronAPI.ollamaStatus...');
-  console.log('[Ollama] electronAPI exists:', !!window.electronAPI);
-  console.log('[Ollama] ollamaStatus fn:', typeof window.electronAPI?.ollamaStatus);
+  if (notRun)   notRun.style.display   = 'none';
+  if (coderRow) coderRow.style.display = 'none';
+  if (mfSec)    mfSec.style.display    = 'none';
 
   let status;
-  try {
-    status = await window.electronAPI.ollamaStatus();
-    console.log('[Ollama] status response:', JSON.stringify(status));
-  } catch(e) {
-    console.error('[Ollama] IPC call threw:', e);
+  try { status = await window.electronAPI.ollamaStatus(); }
+  catch(e) { dot.style.background = '#e05252'; text.textContent = 'Error: ' + e.message; return; }
+
+  if (!status?.running) {
     dot.style.background = '#e05252';
-    text.textContent = 'IPC error: ' + e.message;
+    text.textContent = 'Ollama not running';
+    if (notRun) notRun.style.display = 'block';
     return;
   }
-
-  if (!status || !status.running) {
-    console.warn('[Ollama] not running, status:', status);
-    dot.style.background = '#e05252';
-    text.textContent = 'Ollama not running — run: ollama serve';
-    if (notRunning) notRunning.style.display = 'block';
-    return;
-  }
-
-  console.log('[Ollama] running! visionModels:', status.visionModels, 'coderModels:', status.coderModels);
 
   dot.style.background = '#3ecf8e';
-  ollamaVisionModels = status.visionModels || [];
-  ollamaCoderModels  = status.coderModels  || [];
+  ollamaCoderModels = status.coderModels || [];
 
-  const total = ollamaVisionModels.length + ollamaCoderModels.length;
-  text.textContent = total === 0
-    ? 'Ollama running — download models below'
-    : '✔ Ollama ready · ' + ollamaVisionModels.length + ' vision · ' + ollamaCoderModels.length + ' coder';
-
-  if (ollamaVisionModels.length > 0 && visionRow) {
-    visionRow.style.display = 'flex';
-    renderModelPillGroup('ollamaVisionGroup', ollamaVisionModels, settings.ollamaVisionModel, 'ollamaVisionModel');
-  }
-  if (ollamaCoderModels.length > 0 && coderRow) {
+  if (ollamaCoderModels.length === 0) {
+    text.textContent = 'Ollama running — download a model below';
+  } else {
+    text.textContent = '✔ Ollama ready · ' + ollamaCoderModels.length + ' model' + (ollamaCoderModels.length > 1 ? 's' : '');
     coderRow.style.display = 'flex';
-    renderModelPillGroup('ollamaCoderGroup', ollamaCoderModels, settings.ollamaCoderModel, 'ollamaCoderModel');
-    if (modelfileSection) modelfileSection.style.display = 'block';
+    renderCoderPills(ollamaCoderModels, settings.ollamaCoderModel);
+    if (mfSec) mfSec.style.display = 'block';
   }
-
-  console.log('[Ollama] UI update complete');
 }
 
-function renderModelPillGroup(groupId, models, savedName, settingKey) {
-  const group = document.getElementById(groupId);
+function renderCoderPills(models, savedName) {
+  const group = document.getElementById('ollamaCoderGroup');
   group.innerHTML = '';
-  const defaultName = models.find(m => m.name === savedName)?.name || models[0]?.name;
+  const def = models.find(m => m.name === savedName)?.name || models[0]?.name;
   models.forEach(m => {
     const btn = document.createElement('button');
     const short = m.name.split(':')[0];
     const size  = m.size ? (Math.round(m.size / 1024 / 1024 / 100) / 10).toFixed(1) + 'GB' : '';
-    btn.className = 'pill' + (m.name === defaultName ? ' active' : '');
+    btn.className   = 'pill' + (m.name === def ? ' active' : '');
     btn.dataset.val = m.name;
-    btn.title = m.name;
-    btn.textContent = short + (size ? ' ' + size : '');
-    btn.onclick = () => {
-      setPill(groupId, btn);
-      const s = {};
-      s[settingKey] = m.name;
-      window.electronAPI.saveSettings(s);
-    };
+    btn.textContent = short + (size ? ' · ' + size : '');
+    btn.onclick = () => { setPill('ollamaCoderGroup', btn); window.electronAPI.saveSettings({ ollamaCoderModel: m.name }); };
     group.appendChild(btn);
   });
 }
 
 async function createJsInterviewer() {
-  const coderModel = getPill('ollamaCoderGroup') || (ollamaCoderModels[0]?.name);
-  if (!coderModel) { alert('No coder model selected.'); return; }
+  const model = getPill('ollamaCoderGroup') || ollamaCoderModels[0]?.name;
+  if (!model) { showError('No coder model selected.'); return; }
   const btn = document.getElementById('createModelfileBtn');
-  const statusEl = document.getElementById('modelfileStatus');
-  btn.disabled = true;
-  btn.textContent = 'Creating…';
-  statusEl.style.display = 'block';
-  statusEl.style.color = 'var(--muted)';
-  statusEl.textContent = 'Building js-interviewer from ' + coderModel + '… (up to 60s)';
-  const result = await window.electronAPI.ollamaCreateModelfile({ baseModel: coderModel });
-  btn.disabled = false;
-  btn.textContent = '⚡ Create js-interviewer model';
-  if (result.success) {
-    statusEl.style.color = 'var(--accent2)';
-    statusEl.textContent = '✓ js-interviewer created! Refreshing…';
-    setTimeout(() => refreshOllamaStatus(), 1000);
+  const st  = document.getElementById('modelfileStatus');
+  btn.disabled = true; btn.textContent = 'Creating…';
+  st.style.display = 'block'; st.style.color = 'var(--muted)';
+  st.textContent = 'Building js-interviewer from ' + model + '…';
+  const r = await window.electronAPI.ollamaCreateModelfile({ baseModel: model });
+  btn.disabled = false; btn.textContent = '⚡ Create js-interviewer';
+  if (r.success) {
+    st.style.color = 'var(--accent2)';
+    st.textContent = '✓ js-interviewer created!';
+    setTimeout(refreshOllamaStatus, 1000);
   } else {
-    statusEl.style.color = 'var(--danger)';
-    statusEl.textContent = 'Error: ' + result.error;
+    st.style.color = 'var(--danger)';
+    st.textContent = 'Error: ' + r.error;
   }
 }
 
 async function pullModel(name) {
-  const pullProgress = document.getElementById('pullProgress');
-  const pullStatus   = document.getElementById('pullStatus');
-  const pullBar      = document.getElementById('pullBar');
-
-  pullProgress.style.display = 'block';
-  pullStatus.textContent = `Pulling ${name}… (this may take a few minutes)`;
-  pullBar.style.width = '0%';
-
+  const prog = document.getElementById('pullProgress');
+  const st   = document.getElementById('pullStatus');
+  const bar  = document.getElementById('pullBar');
+  prog.style.display = 'block';
+  st.textContent = 'Pulling ' + name + '…';
+  bar.style.width = '0%';
   window.electronAPI.onOllamaPullProgress(d => {
-    if (d.status) pullStatus.textContent = d.status;
+    if (d.status) st.textContent = d.status;
     if (d.total && d.completed) {
       const pct = Math.round((d.completed / d.total) * 100);
-      pullBar.style.width = pct + '%';
-      pullStatus.textContent = `Pulling ${name}… ${pct}%`;
+      bar.style.width = pct + '%';
+      st.textContent = 'Pulling ' + name + '… ' + pct + '%';
     }
     if (d.status === 'success') {
-      pullStatus.textContent = `${name} ready!`;
-      pullBar.style.width = '100%';
-      setTimeout(() => { pullProgress.style.display = 'none'; refreshOllamaStatus(); }, 1500);
+      st.textContent = name + ' ready!';
+      bar.style.width = '100%';
+      setTimeout(() => { prog.style.display = 'none'; refreshOllamaStatus(); }, 1500);
     }
   });
-
   await window.electronAPI.ollamaPull(name);
 }
 
-// ── MODELS ────────────────────────────────────────────────────────────────────
+// ── GEMINI MODELS ─────────────────────────────────────────────────────────────
 async function loadModels(apiKey, savedModel) {
   const group = document.getElementById('modelGroup');
   group.innerHTML = '<span style="font-size:10px;color:var(--muted);font-style:italic">Fetching…</span>';
-
   try {
     const data = await window.electronAPI.fetchModels(apiKey);
-
-    if (!data || data.error || !data.models) {
-      renderModelPills(DEFAULT_MODELS, savedModel);
-      return;
-    }
-
-    const ORDER = [
-      '2.5 Flash ⚡','2.5 Flash','2.5 Lite 🆓',
-      '2.0 Flash','2.0 Lite 🆓','2.0 Flash Exp 🆓','2.0 Think Exp 🆓',
-      '1.5 Flash','1.5 Flash 8B 🆓','1.5 Pro',
-      '2.5 Pro 🔑',
-    ];
-    const supported = data.models
-      .filter(m => {
-        const id = m.name.replace('models/','');
-        return (m.supportedGenerationMethods||[]).includes('generateContent') && NICE_NAMES[id];
-      })
-      .map(m => ({ id: m.name.replace('models/',''), label: NICE_NAMES[m.name.replace('models/','')] }))
-      .sort((a,b) => ORDER.indexOf(a.label) - ORDER.indexOf(b.label));
-
-    renderModelPills(supported.length ? supported : DEFAULT_MODELS, savedModel);
-  } catch {
-    renderModelPills(DEFAULT_MODELS, savedModel);
-  }
+    if (!data?.models?.length) { renderModelPills(DEFAULT_MODELS, savedModel); return; }
+    const ORDER = ['2.5 Flash ⚡','2.5 Flash','2.5 Lite 🆓','2.0 Flash','2.0 Lite 🆓','2.0 Flash Exp 🆓','2.0 Think Exp 🆓','1.5 Flash','1.5 Flash 8B 🆓','1.5 Pro','2.5 Pro 🔑'];
+    const seen = new Set();
+    const models = [];
+    data.models.forEach(m => {
+      const id    = m.name.replace(/^models\//, '');
+      const label = NICE_NAMES[id];
+      if (!label || seen.has(label)) return;
+      seen.add(label);
+      models.push({ id, label });
+    });
+    models.sort((a,b) => {
+      const ai = ORDER.indexOf(a.label), bi = ORDER.indexOf(b.label);
+      return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+    });
+    renderModelPills(models.length ? models : DEFAULT_MODELS, savedModel);
+  } catch { renderModelPills(DEFAULT_MODELS, savedModel); }
 }
 
 function renderModelPills(models, savedModel) {
   const group = document.getElementById('modelGroup');
   group.innerHTML = '';
-  const defaultId = models.find(m=>m.id===savedModel)?.id || models[0]?.id;
+  const def = models.find(m => m.id === savedModel)?.id || models[0]?.id;
   models.forEach(m => {
     const btn = document.createElement('button');
-    btn.className = 'pill' + (m.id===defaultId ? ' active' : '');
+    btn.className   = 'pill' + (m.id === def ? ' active' : '');
     btn.dataset.val = m.id;
     btn.textContent = m.label;
     btn.onclick = () => setPill('modelGroup', btn);
@@ -758,44 +557,16 @@ function renderModelPills(models, savedModel) {
   });
 }
 
-// ── PILL HELPERS ──────────────────────────────────────────────────────────────
-function setPill(groupId, btn) {
-  document.querySelectorAll(`#${groupId} .pill`).forEach(p => p.classList.remove('active'));
-  btn.classList.add('active');
-}
-
-function activatePill(groupId, val) {
-  document.querySelectorAll(`#${groupId} .pill`).forEach(p => {
-    p.classList.toggle('active', p.dataset.val === val);
-  });
-}
-
-function getPill(groupId) {
-  return document.querySelector(`#${groupId} .pill.active`)?.dataset.val || null;
-}
-
-// ── OPACITY ───────────────────────────────────────────────────────────────────
-function setOpacity(v) {
-  window.electronAPI.setOpacity(v);
-  window.electronAPI.saveSettings({ opacity: v });
-}
-
-// ── SCREENSHOTS ───────────────────────────────────────────────────────────────
+// ── SCREENSHOT ────────────────────────────────────────────────────────────────
 async function takeScreenshot() {
-  const base64 = await window.electronAPI.takeScreenshot();
-  if (base64) {
-    addShot(base64);
-  } else {
-    const perm = await window.electronAPI.checkPermission();
-    perm !== 'granted' ? showPermError() : showError('Screenshot failed. Try ⌘⇧S shortcut.');
-  }
+  const b64 = await window.electronAPI.takeScreenshot();
+  if (b64) addShot(b64);
 }
 
 function addShot(b64) {
   screenshots.push(b64);
-  renderThumbs();
-  document.getElementById('ssEmpty').style.display = 'none';
-  document.getElementById('ssStrip').classList.add('show');
+  renderStrip();
+  document.getElementById('resetBtn').classList.add('show');
 }
 
 function removeShot(i) {
@@ -803,203 +574,102 @@ function removeShot(i) {
   if (!screenshots.length) {
     document.getElementById('ssStrip').classList.remove('show');
     document.getElementById('ssEmpty').style.display = 'block';
-  } else {
-    renderThumbs();
-  }
+  } else renderStrip();
 }
 
-function renderThumbs() {
-  const c = document.getElementById('ssThumbs');
-  c.innerHTML = '';
+function renderStrip() {
+  document.getElementById('ssEmpty').style.display = 'none';
+  const strip  = document.getElementById('ssStrip');
+  const thumbs = document.getElementById('ssThumbs');
+  strip.classList.add('show');
+  thumbs.innerHTML = '';
   screenshots.forEach((b64, i) => {
-    const d = document.createElement('div');
-    d.className = 'ss-thumb';
-    d.innerHTML = `
-      <img src="data:image/png;base64,${b64}">
-      <span class="ss-num">${i+1}</span>
-      <button class="ss-del" onclick="removeShot(${i})">✕</button>`;
-    c.appendChild(d);
+    thumbs.insertAdjacentHTML('beforeend',
+      '<div class="ss-thumb">' +
+        '<img src="data:image/png;base64,' + b64 + '">' +
+        (screenshots.length > 1 ? '<span class="ss-num">' + (i+1) + '</span>' : '') +
+        '<button class="ss-del" onclick="removeShot(' + i + ')">✕</button>' +
+      '</div>');
   });
-}
-
-function clearShots() {
-  screenshots = [];
-  document.getElementById('ssThumbs').innerHTML = '';
-  document.getElementById('ssStrip').classList.remove('show');
-  document.getElementById('ssEmpty').style.display = 'block';
 }
 
 // ── ANALYZE ───────────────────────────────────────────────────────────────────
-let rateLimitTimer = null;
-
 async function analyze() {
   const backend = getPill('backendGroup') || 'gemini';
-  const lang    = getPill('langGroup')    || 'Python';
+  const lang    = getPill('langGroup')    || 'JavaScript';
   const mode    = getPill('modeGroup')    || 'full';
-  const customPrompt = document.getElementById('customPromptInput')?.value || '';
+  const custom  = document.getElementById('customPromptInput')?.value || '';
 
-  // ── Ollama: no screenshot needed, uses Custom Prompt box ──────────────
   if (backend === 'ollama') {
-    await analyzeWithOllama(lang, mode, customPrompt);
+    await analyzeWithOllama(lang, mode, custom);
     return;
   }
 
-  // ── Gemini: screenshot required ───────────────────────────────────────
-  if (!screenshots.length) { showError('No screenshot. Click Capture Screen or press ⌘⇧S.'); return; }
-  if (!settings.apiKey) { showError('No API key. Press ⌘⇧C to open Settings and add your Gemini key.'); return; }
+  // Gemini
+  if (!screenshots.length) { showError('No screenshot. Press ⌘⇧S to capture.'); return; }
+  if (!settings.apiKey)    { showError('No API key. Press ⌘⇧C → Settings.'); return; }
 
-  const model = getPill('modelGroup') || 'gemini-2.0-flash-lite';
-  window.electronAPI.saveSettings({ model, language: lang, mode, customPrompt });
-
+  const model      = getPill('modelGroup') || 'gemini-2.0-flash-lite';
+  window.electronAPI.saveSettings({ model, language: lang, mode, customPrompt: custom });
   showThinking(model, screenshots.length);
   document.getElementById('analyzeBtn').disabled = true;
 
-  const prompt    = buildPrompt(lang, mode, screenshots.length);
+  const prompt     = buildPrompt(lang, mode, screenshots.length);
   const imageParts = screenshots.map(b64 => ({ inlineData: { mimeType:'image/png', data:b64 } }));
+  const MAX_RETRY  = 3;
+  const DELAYS     = [15, 30, 60];
 
-  // Auto-retry up to 3 times on 429, with exponential backoff
-  const MAX_RETRIES = 3;
-  const RETRY_DELAYS = [15, 30, 60]; // seconds
-
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+  for (let attempt = 0; attempt <= MAX_RETRY; attempt++) {
     try {
       const data = await window.electronAPI.analyzeImage({ apiKey: settings.apiKey, model, imageParts, prompt });
-
       if (data.error) {
         const code = data.error.code, msg = data.error.message || '';
-
-        // ── Rate limit → auto-retry with countdown ──────────────────
-        if (code === 429 || msg.toLowerCase().includes('quota') || msg.toLowerCase().includes('rate')) {
-          if (attempt < MAX_RETRIES) {
-            const waitSec = RETRY_DELAYS[attempt];
-            await showRateLimitCountdown(waitSec, attempt + 1, MAX_RETRIES, model);
-            continue; // retry
-          } else {
-            showRateLimitFinal(model);
-            return;
-          }
+        if (code === 429 || msg.includes('quota') || msg.includes('rate')) {
+          if (attempt < MAX_RETRY) { await showRateLimitCountdown(DELAYS[attempt], attempt+1, MAX_RETRY, model); continue; }
+          else { showRateLimitFinal(model); return; }
         }
-
-        // ── Other errors — no retry ──────────────────────────────────
-        if (code===404 || msg.includes('not found') || msg.includes('not supported'))
-          showError(`Model "${model}" not available. Select a different model.`);
-        else if (code===403)
-          showError(`Access denied for "${model}". Try 2.0 Lite 🆓 instead.`);
-        else if (msg.includes('API_KEY') || code===400)
-          showError('Invalid API key. Press ⌘⇧C → Change Key.');
-        else
-          showError(`Gemini error (${code}): ${msg}`);
+        if (code === 404 || msg.includes('not found'))  showError('Model "' + model + '" not available. Select another.');
+        else if (code === 403)                           showError('Access denied. Try 2.0 Lite 🆓.');
+        else if (msg.includes('API_KEY') || code === 400) showError('Invalid API key. Press ⌘⇧C → Change Key.');
+        else                                             showError('Gemini error (' + code + '): ' + msg);
         return;
       }
-
-      // ── Success ──────────────────────────────────────────────────
-      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      renderResult(raw, lang);
+      renderResult(data.candidates?.[0]?.content?.parts?.[0]?.text || '', lang);
       return;
-
     } catch(e) {
-      if (attempt === MAX_RETRIES) showError(`Error: ${e.message}`);
-      else await new Promise(r => setTimeout(r, RETRY_DELAYS[attempt] * 1000));
+      if (attempt === MAX_RETRY) showError('Error: ' + e.message);
+      else await new Promise(r => setTimeout(r, DELAYS[attempt] * 1000));
     }
   }
-
   document.getElementById('analyzeBtn').disabled = false;
 }
 
-// Shows a live countdown then resolves so analyze() can retry
-function showRateLimitCountdown(totalSec, attempt, maxRetries, model) {
-  return new Promise(resolve => {
-    let remaining = totalSec;
-    const render = () => {
-      document.getElementById('resultArea').innerHTML = `
-        <div class="error-msg" style="text-align:center;padding:14px 12px;">
-          <div style="font-size:18px;margin-bottom:6px;">⏳</div>
-          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">
-            Rate limit hit — auto-retrying
-          </div>
-          <div style="font-size:10px;color:var(--muted);margin-bottom:10px;">
-            Attempt ${attempt} of ${maxRetries} · switching to free quota window
-          </div>
-          <div style="font-size:28px;font-weight:800;color:var(--accent);font-family:var(--mono);margin-bottom:8px;">
-            ${remaining}s
-          </div>
-          <div style="font-size:9px;color:var(--muted);">
-            Tip: switch to <strong style="color:var(--accent2)">2.0 Lite 🆓</strong> or <strong style="color:var(--accent2)">1.5 Flash 8B 🆓</strong> for higher free limits
-          </div>
-        </div>`;
-    };
-    render();
-    const interval = setInterval(() => {
-      remaining--;
-      if (remaining <= 0) {
-        clearInterval(interval);
-        showThinking(model, 0);
-        resolve();
-      } else {
-        render();
-      }
-    }, 1000);
-  });
-}
-
-function showRateLimitFinal(model) {
-  document.getElementById('resultArea').innerHTML = `
-    <div class="error-msg">
-      <strong>🚫 Rate limit exhausted after 3 retries</strong><br><br>
-      Your free-tier quota for <code style="font-family:var(--mono);font-size:10px">${model}</code> is used up for now.<br><br>
-      <strong>Quick fixes:</strong><br>
-      · Switch to <strong>2.0 Lite 🆓</strong> or <strong>1.5 Flash 8B 🆓</strong> (higher free limits)<br>
-      · Wait ~1 minute and try again<br>
-      · Get a new API key at <strong>aistudio.google.com</strong>
-    </div>`;
-  document.getElementById('resetBtn').classList.add('show');
-  document.getElementById('analyzeBtn').disabled = false;
-}
-
-// ── OLLAMA ANALYZE (two-model pipeline) ──────────────────────────────────────
+// ── OLLAMA ANALYZE ────────────────────────────────────────────────────────────
 async function analyzeWithOllama(lang, mode, customPrompt) {
-  const coderModel = getPill('ollamaCoderGroup') || ollamaCoderModels[0]?.name;
+  const model = getPill('ollamaCoderGroup') || ollamaCoderModels[0]?.name;
+  if (!model) { showError('No coder model found. Download qwen2.5-coder:1.5b from the Ollama section.'); return; }
 
-  if (!coderModel) {
-    showError('No coder model found. Download qwen2.5-coder:1.5b from the Ollama section.');
-    return;
-  }
-
-  // Require question text — no vision model needed
   const question = customPrompt || document.getElementById('customPromptInput')?.value.trim();
   if (!question) {
-    // Flash the custom prompt box to guide the user
-    const ta = document.getElementById('customPromptInput');
     const body = document.getElementById('promptBody');
+    const ta   = document.getElementById('customPromptInput');
     if (body) body.classList.add('show');
-    if (ta) {
-      ta.style.border = '1.5px solid var(--accent)';
-      ta.focus();
-      ta.placeholder = 'Type your JS question here, then hit Analyze...';
-      setTimeout(() => { ta.style.border = ''; }, 2000);
-    }
+    document.getElementById('promptChevron').classList.add('open');
+    if (ta) { ta.style.border = '1.5px solid var(--accent)'; ta.focus(); setTimeout(() => ta.style.border = '', 2000); }
     showError('Type your JS question in the Custom Prompt box above, then hit Analyze.');
     return;
   }
 
   document.getElementById('analyzeBtn').disabled = true;
   document.getElementById('resultArea').innerHTML =
-    '<div class="thinking">' +
-      '<div class="dots"><span></span><span></span><span></span></div>' +
-      'Solving with ' + coderModel.split(':')[0] + '… (100% local · no limits)' +
-    '</div>';
-
-  const solvePrompt = question;
+    '<div class="thinking"><div class="dots"><span></span><span></span><span></span></div>' +
+    'Solving with ' + model.split(':')[0] + '… (local · no limits)</div>';
 
   try {
-    const result = await window.electronAPI.ollamaAnalyze({
-      model: coderModel,
-      imageBase64: null,
-      prompt: solvePrompt
-    });
+    const result = await window.electronAPI.ollamaAnalyze({ model, imageBase64: null, prompt: question });
     if (result.error) { showError('Ollama: ' + result.error); return; }
     renderResult(result.text, lang);
-    window.electronAPI.saveSettings({ ollamaCoderModel: coderModel, language: lang, mode, customPrompt: question });
+    window.electronAPI.saveSettings({ ollamaCoderModel: model, language: lang, mode, customPrompt: question });
   } catch(e) {
     showError('Ollama error: ' + e.message);
   } finally {
@@ -1007,269 +677,208 @@ async function analyzeWithOllama(lang, mode, customPrompt) {
   }
 }
 
-function showOllamaStep(step, label) {
-  const stepLabel = typeof label === 'string' ? label : (step === 1 ? 'Reading screenshot...' : 'Solving with JS expert...');
-  const s1border = step===1 ? 'var(--accent)'  : 'var(--border2)';
-  const s1color  = step===1 ? 'var(--accent)'  : 'var(--muted)';
-  const s2border = step===2 ? 'var(--accent2)' : 'var(--border2)';
-  const s2color  = step===2 ? 'var(--accent2)' : 'var(--muted)';
-  document.getElementById('resultArea').innerHTML =
-    '<div class="thinking" style="flex-direction:column;align-items:flex-start;gap:6px;">' +
-      '<div style="display:flex;align-items:center;gap:8px;">' +
-        '<div class="dots"><span></span><span></span><span></span></div>' +
-        '<span>' + stepLabel + '</span>' +
-      '</div>' +
-      '<div style="display:flex;gap:6px;margin-top:2px;">' +
-        '<span style="font-size:9px;padding:2px 8px;border-radius:20px;border:1px solid ' + s1border + ';color:' + s1color + ';">1 • read screenshot</span>' +
-        '<span style="font-size:9px;padding:2px 8px;border-radius:20px;border:1px solid ' + s2border + ';color:' + s2color + ';">2 • solve JS</span>' +
-      '</div>' +
-      '<div style="font-size:9px;color:var(--muted);margin-top:1px;">100% local · no internet · no rate limits</div>' +
-    '</div>';
+// ── PROMPT BUILDER ────────────────────────────────────────────────────────────
+function buildPrompt(lang, mode, count) {
+  const pre = count > 1 ? 'I am sending ' + count + ' screenshots showing the full problem.\n\n' : '';
+  const custom = document.getElementById('customPromptInput')?.value.trim();
+  if (custom) return pre + custom + '\n\nUse ' + lang + ' for any code.';
+  if (mode === 'hints') return pre + 'JavaScript interview problem. Answer ONCE with:\nPATTERN: algorithm in 1 sentence\nHINTS: 3 short hints\nCOMPLEXITY: Time O(?), Space O(?)';
+  return pre + 'JavaScript interview problem. Answer ONCE with:\nAPPROACH: 2-3 bullets\nCODE: clean ' + lang + ' solution\nCOMPLEXITY: Time O(?), Space O(?)\nRules: ' + lang + ' only, no repetition.';
 }
 
-function buildPrompt(lang, mode, count) {
-  const pre = count > 1 ? `I'm sending ${count} screenshots showing the full problem. Read all as one question.\n\n` : '';
+// ── RATE LIMIT UI ─────────────────────────────────────────────────────────────
+function showRateLimitCountdown(totalSec, attempt, max, model) {
+  return new Promise(resolve => {
+    let remaining = totalSec;
+    const render = () => {
+      document.getElementById('resultArea').innerHTML =
+        '<div class="error-msg" style="text-align:center;padding:14px;">' +
+          '<div style="font-size:16px;margin-bottom:6px;">⏳</div>' +
+          '<div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:3px;">Rate limit — auto-retrying</div>' +
+          '<div style="font-size:10px;color:var(--muted);margin-bottom:8px;">Attempt ' + attempt + ' of ' + max + '</div>' +
+          '<div style="font-size:26px;font-weight:800;color:var(--accent);font-family:var(--mono);margin-bottom:6px;">' + remaining + 's</div>' +
+          '<div style="font-size:9px;color:var(--muted);">Switch to <strong style="color:var(--accent2)">2.0 Lite 🆓</strong> to avoid limits</div>' +
+        '</div>';
+    };
+    render();
+    const iv = setInterval(() => {
+      remaining--;
+      if (remaining <= 0) { clearInterval(iv); showThinking(model, 0); resolve(); }
+      else render();
+    }, 1000);
+  });
+}
 
-  // Check for custom prompt
-  const customText = document.getElementById('customPromptInput')?.value.trim();
-  if (customText) {
-    return `${pre}${customText}\n\nUse ${lang} for any code.`;
+function showRateLimitFinal(model) {
+  document.getElementById('resultArea').innerHTML =
+    '<div class="error-msg"><strong>🚫 Rate limit exhausted</strong><br><br>' +
+    'Model: <code style="font-family:var(--mono)">' + model + '</code><br><br>' +
+    '· Switch to <strong>2.0 Lite 🆓</strong> or <strong>1.5 Flash 8B 🆓</strong><br>' +
+    '· Wait ~1 min and retry<br>· Or switch to <strong>Ollama (Free)</strong> backend</div>';
+  document.getElementById('resetBtn').classList.add('show');
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+// ── RESULT RENDERER ───────────────────────────────────────────────────────────
+function renderResult(raw, lang) {
+  document.getElementById('analyzeBtn').disabled = false;
+  document.getElementById('resetBtn').classList.add('show');
+  if (!raw?.trim()) { showError('No response received. Try again.'); return; }
+
+  const re = /(?:^|\n)(UNDERSTANDING|APPROACH|SOLUTION|CODE|COMPLEXITY|EDGE CASES|PATTERN|HINTS)[:\s]*/gm;
+  const parts = [];
+  let last = 0, m;
+  const matches = [];
+  while ((m = re.exec('\n' + raw)) !== null) matches.push({ title: m[1], idx: m.index });
+
+  if (matches.length < 2) {
+    document.getElementById('resultArea').innerHTML = renderBlock('ANSWER', raw, lang);
+    return;
   }
 
-  if (mode === 'hints') return `${pre}JavaScript interview problem. Answer ONCE with:
-PATTERN: algorithm name in 1 sentence
-HINTS: 3 short hints, no solution
-COMPLEXITY: Time O(?), Space O(?)
-Use ${lang} only. No repetition.`;
-
-  return `${pre}JavaScript interview problem. Answer ONCE with exactly:
-APPROACH: 2-3 bullet points
-CODE: clean ${lang} solution, max 20 lines
-COMPLEXITY: Time O(?), Space O(?)
-Rules: JS only, no Python, no BeautifulSoup, no repetition, no filler.`;
+  let html = '';
+  for (let i = 0; i < matches.length; i++) {
+    const title   = matches[i].title;
+    const startIdx = raw.indexOf(title);
+    const after   = raw.indexOf('\n', startIdx) + 1;
+    const endIdx  = i + 1 < matches.length ? raw.indexOf(matches[i+1].title) : raw.length;
+    const body    = raw.slice(after, endIdx).trim();
+    html += renderBlock(title, body, lang);
+  }
+  document.getElementById('resultArea').innerHTML = html;
 }
 
-// ── CUSTOM PROMPT PANEL ───────────────────────────────────────────────────────
+function renderBlock(title, body, lang) {
+  const isCode = title === 'SOLUTION' || title === 'CODE';
+  if (isCode || body.includes('```')) {
+    const code = body.replace(/^```[\w]*\n?/, '').replace(/```$/, '').trim();
+    return '<div class="section-head">' + title + '</div>' +
+      '<div class="code-block">' +
+        '<div class="code-header">' +
+          '<span class="code-lang">' + lang.toUpperCase() + '</span>' +
+          '<button class="copy-btn" onclick="copyCode(this)">Copy</button>' +
+        '</div>' +
+        '<pre>' + escHtml(code) + '</pre>' +
+      '</div>';
+  }
+  if (title === 'COMPLEXITY') {
+    const parts = body.split(/[·\n]/).map(s => s.trim()).filter(Boolean);
+    const pills = parts.map(p => {
+      const isTime = /time/i.test(p);
+      return '<span class="cb ' + (isTime ? 'cb-t' : 'cb-s') + '">' + escHtml(p) + '</span>';
+    }).join('');
+    return '<div class="section-head">' + title + '</div><div class="cb-row">' + pills + '</div>';
+  }
+  return '<div class="section-head">' + title + '</div><div class="result-card">' + escHtml(body) + '</div>';
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function copyCode(btn) {
+  const code = btn.closest('.code-block').querySelector('pre').textContent;
+  navigator.clipboard.writeText(code).then(() => { btn.textContent = '✓ Copied'; setTimeout(() => btn.textContent = 'Copy', 1500); });
+}
+
+function showThinking(model, count) {
+  const note = count > 1 ? ' · ' + count + ' screenshots' : '';
+  document.getElementById('resultArea').innerHTML =
+    '<div class="thinking"><div class="dots"><span></span><span></span><span></span></div>' +
+    'Analyzing with ' + (model.split('-').slice(1).join('-') || model) + note + '…</div>';
+}
+
+function showError(msg) {
+  document.getElementById('resultArea').innerHTML = '<div class="error-msg">⚠ ' + msg + '</div>';
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+// ── RESET ─────────────────────────────────────────────────────────────────────
+function resetAll() {
+  screenshots = [];
+  document.getElementById('ssStrip').classList.remove('show');
+  document.getElementById('resultArea').innerHTML = '';
+  document.getElementById('resetBtn').classList.remove('show');
+  const backend = getPill('backendGroup') || 'gemini';
+  if (backend !== 'ollama') document.getElementById('ssEmpty').style.display = 'block';
+}
+
+// ── PILL HELPERS ──────────────────────────────────────────────────────────────
+function setPill(groupId, btn) {
+  document.querySelectorAll('#' + groupId + ' .pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function activatePill(groupId, val) {
+  document.querySelectorAll('#' + groupId + ' [data-val]').forEach(b => b.classList.toggle('active', b.dataset.val === val));
+}
+function getPill(groupId) {
+  return document.querySelector('#' + groupId + ' .pill.active')?.dataset.val || '';
+}
+
+function setOpacity(v) { window.electronAPI.setOpacity(v); }
+
+// ── CUSTOM PROMPT ─────────────────────────────────────────────────────────────
 const PRESET_PROMPTS = {
-  '': '',
-  'one-liner': 'Give me a one-line answer: just the core idea or solution in a single sentence. No explanation.',
-  'direct-solution': 'Give me only the complete working code solution. No explanation, no complexity analysis, no edge cases — just clean, runnable code.',
-  'explain-only': 'Explain this problem and its approach in simple plain English. No code. Focus on the intuition and logic only.',
+  '':               '',
+  'one-liner':      'Answer in one sentence only — the core idea or solution. No code.',
+  'direct-solution':'Give only the complete working code. No explanation, no complexity, just clean runnable code.',
+  'explain-only':   'Explain this in plain English only. No code. Focus on the concept and intuition.',
 };
 
 function togglePromptPanel() {
-  const body = document.getElementById('promptBody');
-  const chevron = document.getElementById('promptChevron');
-  const isOpen = body.classList.contains('show');
-  body.classList.toggle('show', !isOpen);
-  chevron.classList.toggle('open', !isOpen);
+  document.getElementById('promptBody').classList.toggle('show');
+  document.getElementById('promptChevron').classList.toggle('open');
 }
 
 function applyPreset(btn, key) {
   document.querySelectorAll('#presetGroup .preset-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  const ta = document.getElementById('customPromptInput');
-  ta.value = PRESET_PROMPTS[key] || '';
+  document.getElementById('customPromptInput').value = PRESET_PROMPTS[key] || '';
   onPromptInput();
 }
 
 function onPromptInput() {
-  const ta = document.getElementById('customPromptInput');
-  const val = ta.value.trim();
-  const len = ta.value.length;
-  document.getElementById('promptChars').textContent = `${len} chars`;
-  document.getElementById('promptBadge').classList.toggle('show', val.length > 0);
-
-  // If user manually edited, deactivate presets unless it matches one
-  const matchedKey = Object.keys(PRESET_PROMPTS).find(k => PRESET_PROMPTS[k] === val);
-  document.querySelectorAll('#presetGroup .preset-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.prompt === (matchedKey ?? '__none__'));
-  });
+  const val = document.getElementById('customPromptInput').value;
+  document.getElementById('promptChars').textContent = val.length + ' chars';
+  document.getElementById('promptBadge').classList.toggle('show', val.trim().length > 0);
+  const matched = Object.keys(PRESET_PROMPTS).find(k => PRESET_PROMPTS[k] === val.trim());
+  document.querySelectorAll('#presetGroup .preset-btn').forEach(b => b.classList.toggle('active', b.dataset.prompt === (matched ?? '__none__')));
 }
 
 function clearPrompt() {
-  const ta = document.getElementById('customPromptInput');
-  ta.value = '';
+  document.getElementById('customPromptInput').value = '';
   onPromptInput();
   document.querySelectorAll('#presetGroup .preset-btn').forEach(b => b.classList.remove('active'));
-  // Re-activate Default
-  const defBtn = document.querySelector('#presetGroup .preset-btn[data-prompt=""]');
-  if (defBtn) defBtn.classList.add('active');
+  document.querySelector('#presetGroup .preset-btn[data-prompt=""]')?.classList.add('active');
 }
 
-// ── RENDER ────────────────────────────────────────────────────────────────────
-function renderResult(raw, lang) {
-  const sections = parseSections(raw);
-  let html = sections.length
-    ? sections.map(([title, content]) => {
-        const isCode = title === 'SOLUTION' || title === 'CODE';
-        let body = '';
-        if (isCode) {
-          const code = extractCode(content);
-          body = `<div class="code-block">
-            <div class="code-header">
-              <span class="code-lang">${lang}</span>
-              <button class="copy-btn" onclick="copyCode(this)">Copy</button>
-            </div>
-            <pre><code>${esc(code)}</code></pre>
-          </div>`;
-        } else if (title === 'COMPLEXITY') {
-          const tm = content.match(/[Tt]ime[:\s]+([^\n]+)/);
-          const sp = content.match(/[Ss]pace[:\s]+([^\n]+)/);
-          body = `<div class="result-card">`;
-          if (tm||sp) {
-            body += `<div class="cb-row">`;
-            if (tm) body += `<span class="cb cb-t">⏱ ${tm[1].trim()}</span>`;
-            if (sp) body += `<span class="cb cb-s">💾 ${sp[1].trim()}</span>`;
-            body += `</div>`;
-          }
-          body += `<div style="margin-top:6px">${fmt(content)}</div></div>`;
-        } else {
-          body = `<div class="result-card">${fmt(content)}</div>`;
-        }
-        return `<div class="section-head">${title.toLowerCase()}</div>${body}`;
-      }).join('')
-    : `<div class="result-card">${fmt(raw)}</div>`;
-
-  document.getElementById('resultArea').innerHTML = html;
-  document.getElementById('resetBtn').classList.add('show');
+// ── ZOOM ──────────────────────────────────────────────────────────────────────
+let zoomTimer;
+function showZoomToast(z) {
+  const t = document.getElementById('zoomToast');
+  t.textContent = Math.round(z * 100) + '%';
+  t.style.opacity = '1'; t.style.transform = 'translateX(-50%) scale(1)';
+  clearTimeout(zoomTimer);
+  zoomTimer = setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(-50%) scale(0.8)'; }, 1000);
 }
 
-function parseSections(text) {
-  const re = /(?:^|\n)(UNDERSTANDING|APPROACH|SOLUTION|CODE|COMPLEXITY|EDGE CASES|PATTERN|HINTS)[:\s]*/gm;
-  const matches = [...text.matchAll(re)];
-  if (!matches.length) return [];
-  return matches.map((m,i) => {
-    const end = i+1 < matches.length ? matches[i+1].index : text.length;
-    return [m[1].toUpperCase(), text.slice(m.index+m[0].length, end).trim()];
-  }).filter(([,c]) => c);
-}
-
-function extractCode(text) {
-  const m = text.match(/```[\w]*\n?([\s\S]*?)```/);
-  return m ? m[1].trim() : text.replace(/```[\w]*/g,'').replace(/```/g,'').trim();
-}
-
-function fmt(t) {
-  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
-    .replace(/`([^`]+)`/g,'<code style="background:rgba(255,255,255,.07);padding:1px 4px;border-radius:3px;font-size:10.5px;font-family:var(--mono)">$1</code>')
-    .replace(/\n\n/g,'</p><p style="margin-top:6px">').replace(/\n/g,'<br>')
-    .replace(/^/,'<p>').replace(/$/,'</p>');
-}
-
-function esc(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-
-function copyCode(btn) {
-  navigator.clipboard.writeText(btn.closest('.code-block').querySelector('pre code').textContent);
-  btn.textContent = 'Copied!';
-  setTimeout(() => btn.textContent = 'Copy', 1500);
-}
-
-// ── HELPERS ───────────────────────────────────────────────────────────────────
-function showThinking(model, count) {
-  const note = count > 1 ? ` · ${count} screenshots` : '';
-  document.getElementById('resultArea').innerHTML = `
-    <div class="thinking">
-      <div class="dots"><span></span><span></span><span></span></div>
-      Analyzing with ${model}${note}…
-    </div>`;
-}
-
-function showError(msg) {
-  document.getElementById('resultArea').innerHTML = `<div class="error-msg">⚠ ${msg}</div>`;
-  document.getElementById('resetBtn').classList.add('show');
-}
-
-function showPermError() {
-  document.getElementById('resultArea').innerHTML = `
-    <div class="error-msg">
-      <strong>📵 Screen Recording Permission Required</strong><br><br>
-      1. Apple Menu → <strong>System Preferences</strong><br>
-      2. <strong>Privacy &amp; Security → Screen Recording</strong><br>
-      3. Enable <strong>"Electron"</strong> → quit &amp; restart<br><br>
-      <button onclick="window.electronAPI.requestPermission()"
-        style="margin-top:4px;background:var(--accent);border:none;color:#fff;padding:5px 12px;border-radius:6px;font-size:11px;cursor:pointer;font-weight:600">
-        Open System Preferences →
-      </button>
-    </div>`;
-  document.getElementById('resetBtn').classList.add('show');
-}
-
-function resetAll() {
-  const area = document.getElementById('resultArea');
-  area.style.opacity = '0';
-  setTimeout(() => { area.innerHTML = ''; area.style.opacity = '1'; }, 150);
-  clearShots();
-  document.getElementById('resetBtn').classList.remove('show');
-  document.getElementById('analyzeBtn').disabled = false;
-}
-
-// ── IPC EVENTS ────────────────────────────────────────────────────────────────
-window.electronAPI.onScreenshotCaptured(b64 => addShot(b64));
-window.electronAPI.onScreenshotError(() => showPermError());
+// ── EVENTS ────────────────────────────────────────────────────────────────────
+window.electronAPI.onScreenshotCaptured(b64 => { addShot(b64); });
 window.electronAPI.onClearResult(() => resetAll());
 window.electronAPI.onTriggerAnalyze(() => analyze());
 window.electronAPI.onSettingsUpdated(s => {
-  const hadKey = settings.apiKey;
   settings = { ...settings, ...s };
-  if (s.model)    activatePill('modelGroup', s.model);
-  if (s.language) activatePill('langGroup',  s.language);
-  if (s.apiKey && s.apiKey !== hadKey) loadModels(s.apiKey, settings.model);
+  if (s.apiKey && getPill('backendGroup') === 'gemini') loadModels(s.apiKey, s.model);
 });
 
-// ── PINCH ZOOM ────────────────────────────────────────────────────────────────
-let zoom        = 1.0; // will be overridden by saved setting in init()
-const ZOOM_MIN  = 0.5;
-const ZOOM_MAX  = 2.0;
-const ZOOM_STEP = 0.004; // sensitivity
-
-let zoomToastTimer = null;
-
-function applyZoom(z) {
-  zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
-  // Apply to the content area only (not the titlebar drag region)
-  document.querySelector('.content').style.zoom = zoom;
-  showZoomToast();
-  // Persist
-  window.electronAPI.saveSettings({ zoom });
-}
-
-function showZoomToast() {
-  const toast = document.getElementById('zoomToast');
-  toast.textContent = `${Math.round(zoom * 100)}%`;
-  toast.style.opacity = '1';
-  toast.style.transform = 'translateX(-50%) scale(1)';
-  clearTimeout(zoomToastTimer);
-  zoomToastTimer = setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateX(-50%) scale(0.8)';
-  }, 1000);
-}
-
-// macOS pinch → browser fires wheel event with ctrlKey=true
-window.addEventListener('wheel', (e) => {
-  if (!e.ctrlKey) return;
+document.addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return;
   e.preventDefault();
-  // deltaY is negative when pinching out (zoom in), positive when pinching in (zoom out)
-  applyZoom(zoom - e.deltaY * ZOOM_STEP);
+  zoom = Math.min(1.5, Math.max(0.6, zoom + (e.deltaY < 0 ? 0.05 : -0.05)));
+  document.querySelector('.content').style.zoom = zoom;
+  showZoomToast(zoom);
+  window.electronAPI.saveSettings({ zoom });
 }, { passive: false });
 
-// Double-tap Escape to reset zoom to 100%
-let escTapTimer = null;
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    if (escTapTimer) {
-      clearTimeout(escTapTimer);
-      escTapTimer = null;
-      applyZoom(1.0); // double-tap = reset
-    } else {
-      escTapTimer = setTimeout(() => { escTapTimer = null; }, 400);
-    }
-  }
-});
-
-init();
+document.addEventListener('DOMContentLoaded', init);
 </script>
 </body>
 </html>

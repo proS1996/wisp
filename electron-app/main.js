@@ -391,11 +391,8 @@ function ollamaRequest(path, method, body) {
 }
 
 ipcMain.handle('ollama-status', async () => {
-  console.log('[main] ollama-status IPC called');
   try {
     const r = await ollamaRequest('/api/tags', 'GET');
-    console.log('[main] ollama /api/tags response status:', r.status, 'ok:', r.ok);
-    console.log('[main] ollama models raw:', JSON.stringify(r.body?.models?.map(m => ({ name: m.name, cap: m.capabilities }))));
     if (!r.ok) return { running: false, visionModels: [], coderModels: [] };
     const all = (r.body.models || []).map(m => ({
       name: m.name,
@@ -412,7 +409,6 @@ ipcMain.handle('ollama-status', async () => {
         m.capabilities.includes('completion')
       ) && !/llava|llama3\.2-vision|bakllava|moondream|minicpm-v/i.test(m.name)
     );
-    console.log('[main] visionModels:', visionModels.map(m=>m.name), 'coderModels:', coderModels.map(m=>m.name));
     return { running: true, visionModels, coderModels, all };
   } catch (e) {
     console.error('[main] ollama-status error:', e.message);
@@ -428,83 +424,6 @@ ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
     const r = await ollamaRequest('/api/generate', 'POST', body);
     if (!r.ok) return { error: r.body?.error || 'Ollama error ' + r.status };
     return { text: r.body.response || '' };
-  } catch (e) {
-    return { error: e.message };
-  }
-});
-
-ipcMain.handle('ollama-pipeline', async (event, { visionModel, coderModel, imageBase64, extractPrompt, solvePrompt }) => {
-  const fs   = require('fs');
-  const os   = require('os');
-  const path = require('path');
-  const { execSync } = require('child_process');
-
-  try {
-    overlayWindow?.webContents.send('ollama-pipeline-step', { step: 1, label: 'Reading screenshot with ' + visionModel.split(':')[0] + '...' });
-
-    // Strip data URI prefix if present
-    const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
-
-    // Resize screenshot to max 1024px wide using macOS sips — moondream times out on large retina images
-    let finalBase64 = cleanBase64;
-    try {
-      const tmpIn  = path.join(os.tmpdir(), 'aceprep_in_'  + Date.now() + '.png');
-      const tmpOut = path.join(os.tmpdir(), 'aceprep_out_' + Date.now() + '.png');
-      fs.writeFileSync(tmpIn, Buffer.from(cleanBase64, 'base64'));
-      execSync('sips -Z 1024 "' + tmpIn + '" --out "' + tmpOut + '"', { timeout: 10000 });
-      finalBase64 = fs.readFileSync(tmpOut).toString('base64');
-      fs.unlinkSync(tmpIn);
-      fs.unlinkSync(tmpOut);
-      console.log('[pipeline] resized:', cleanBase64.length, '->', finalBase64.length, 'chars');
-    } catch(resizeErr) {
-      console.warn('[pipeline] resize failed, using original:', resizeErr.message);
-    }
-
-    // Try multiple prompts — moondream/llava respond differently
-    const prompts = [
-      extractPrompt,
-      'Describe all text and code visible in this image.',
-      'What is written in this image?',
-      'Read all the text in this image word by word.'
-    ];
-
-    let extractedText = '';
-    for (const prompt of prompts) {
-      const extractRes = await ollamaRequest('/api/generate', 'POST', {
-        model: visionModel, prompt, images: [finalBase64], stream: false,
-        options: { temperature: 0.1, num_predict: 2048 }
-      });
-      console.log('[pipeline] vision ok:', extractRes.ok, 'prompt:', prompt.substring(0,40), 'length:', extractRes.body?.response?.length);
-      extractedText = (extractRes.body?.response || '').trim();
-      if (extractedText.length > 20) break;
-    }
-
-    overlayWindow?.webContents.send('ollama-pipeline-step', { step: 2, label: 'Solving with ' + coderModel.split(':')[0] + '...' });
-
-    let fullPrompt;
-    if (extractedText.length > 20) {
-      console.log('[pipeline] extracted:', extractedText.substring(0, 200));
-      fullPrompt = solvePrompt + '\n\n---\nProblem from screenshot:\n' + extractedText;
-    } else {
-      // Vision model returned nothing — send image directly to coder model if it supports vision
-      // Otherwise ask user to type the question
-      console.log('[pipeline] vision empty — sending image directly to coder model');
-      const directRes = await ollamaRequest('/api/generate', 'POST', {
-        model: coderModel, prompt: solvePrompt, images: [finalBase64], stream: false,
-        options: { temperature: 0.2, num_predict: 2048 }
-      });
-      if (directRes.ok && directRes.body?.response?.trim()) {
-        return { text: directRes.body.response, extracted: '' };
-      }
-      return { error: 'Could not read screenshot. Please type your question in the Custom Prompt box and hit Analyze without a screenshot, or switch to Gemini backend.' };
-    }
-
-    const solveRes = await ollamaRequest('/api/generate', 'POST', {
-      model: coderModel, prompt: fullPrompt, stream: false,
-      options: { temperature: 0.2, num_predict: 2048 }
-    });
-    if (!solveRes.ok) return { error: solveRes.body?.error || 'Coder model error' };
-    return { text: solveRes.body.response || '', extracted: extractedText };
   } catch (e) {
     return { error: e.message };
   }
