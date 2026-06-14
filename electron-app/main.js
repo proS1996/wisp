@@ -483,8 +483,7 @@ ipcMain.handle('ollama-status', async () => {
         m.capabilities.includes('completion')
       ) && !/llava|llama3\.2-vision|bakllava|moondream|minicpm-v/i.test(m.name)
     );
-    const whisperModels = all.filter(m => /whisper/i.test(m.name));
-    return { running: true, visionModels, coderModels, whisperModels, all };
+    return { running: true, visionModels, coderModels, all };
   } catch (e) {
     console.error('[main] ollama-status error:', e.message);
     return { running: false, visionModels: [], coderModels: [], all: [], error: e.message };
@@ -505,39 +504,88 @@ ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
 });
 
 // ─── OLLAMA VOICE TRANSCRIPTION (whisper model) ───────────────────────────────
-ipcMain.handle('ollama-transcribe', async (_, { audioBase64, mimeType, whisperModel }) => {
+ipcMain.handle('local-transcribe', async (_, { audioBase64, mimeType }) => {
   const fs   = require('fs');
   const os   = require('os');
   const path = require('path');
+  const { execFile } = require('child_process');
 
-  const model = whisperModel || 'whisper';
+  if (process.platform !== 'darwin') {
+    return { error: 'Local transcription is only supported on macOS.' };
+  }
 
-  // Write audio blob to a temp file so Ollama can read it
-  const ext     = (mimeType || 'audio/webm').split(';')[0].split('/')[1] || 'webm';
+  const ext      = (mimeType || 'audio/webm').split(';')[0].split('/')[1] || 'webm';
   const tmpAudio = path.join(os.tmpdir(), `aceprep_voice_${Date.now()}.${ext}`);
+  const tmpSwift = path.join(os.tmpdir(), `aceprep_transcribe_${Date.now()}.swift`);
+
+  const swiftScript = `
+import Speech
+import AVFoundation
+import Foundation
+
+let filePath = CommandLine.arguments[1]
+let fileURL  = URL(fileURLWithPath: filePath)
+
+guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
+      recognizer.isAvailable else {
+  fputs("Recognizer unavailable\\n", stderr); exit(1)
+}
+
+let request = SFSpeechURLRecognitionRequest(url: fileURL)
+request.shouldReportPartialResults = false
+request.addsPunctuation = true
+
+let sema = DispatchSemaphore(value: 0)
+var didSignal = false
+
+SFSpeechRecognizer.requestAuthorization { status in
+  guard status == .authorized else {
+    fputs("Not authorized\\n", stderr)
+    sema.signal()
+    return
+  }
+  recognizer.recognitionTask(with: request) { result, error in
+    if let error = error {
+      fputs("Error: \\(error.localizedDescription)\\n", stderr)
+      if !didSignal { didSignal = true; sema.signal() }
+      return
+    }
+    if let result = result, result.isFinal {
+      print(result.bestTranscription.formattedString)
+      if !didSignal { didSignal = true; sema.signal() }
+    }
+  }
+}
+
+sema.wait()
+`;
 
   try {
     fs.writeFileSync(tmpAudio, Buffer.from(audioBase64, 'base64'));
+    fs.writeFileSync(tmpSwift, swiftScript);
   } catch (e) {
-    return { error: 'Could not write temp audio file: ' + e.message };
+    return { error: 'Could not write temp files: ' + e.message };
   }
 
-  try {
-    // Ollama whisper uses the audio file path in the prompt field
-    const body = {
-      model,
-      prompt: tmpAudio,   // Ollama whisper reads the file path from prompt
-      stream: false,
-    };
-    const r = await ollamaRequest('/api/generate', 'POST', body);
-    if (!r.ok) return { error: r.body?.error || 'Ollama whisper error ' + r.status };
-    const text = (r.body.response || '').trim();
-    return { text };
-  } catch (e) {
-    return { error: e.message };
-  } finally {
-    try { fs.unlinkSync(tmpAudio); } catch {}
-  }
+  return new Promise((resolve) => {
+    execFile('swift', [tmpSwift, tmpAudio], { timeout: 30000 }, (err, stdout, stderr) => {
+      try { fs.unlinkSync(tmpAudio); } catch {}
+      try { fs.unlinkSync(tmpSwift); } catch {}
+
+      if (err) {
+        const msg = (stderr || '').trim() || err.message || 'Unknown error';
+        if (err.code === 'ENOENT') {
+          resolve({ error: 'swift not found — install with: xcode-select --install' });
+        } else if (msg.includes('Not authorized')) {
+          resolve({ error: 'Allow Speech Recognition in System Preferences → Privacy → Speech Recognition.' });
+        } else {
+          resolve({ error: 'Transcription failed: ' + msg });
+        }
+        return;
+      }
+      resolve({ text: stdout.trim() });
+    });
+  });
 });
 
 ipcMain.handle('ollama-create-modelfile', async (_, { baseModel }) => {
