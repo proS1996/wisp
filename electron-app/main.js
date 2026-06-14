@@ -460,18 +460,45 @@ ipcMain.handle('ollama-pipeline', async (event, { visionModel, coderModel, image
       console.warn('[pipeline] resize failed, using original:', resizeErr.message);
     }
 
-    const extractRes = await ollamaRequest('/api/generate', 'POST', {
-      model: visionModel, prompt: extractPrompt, images: [finalBase64], stream: false,
-      options: { temperature: 0.1, num_predict: 2048 }
-    });
-    console.log('[pipeline] vision ok:', extractRes.ok, 'text length:', extractRes.body?.response?.length);
-    if (!extractRes.ok) return { error: extractRes.body?.error || 'Vision model error: ' + extractRes.status };
-    const extractedText = (extractRes.body.response || '').trim();
-    console.log('[pipeline] extracted text preview:', extractedText.substring(0, 200));
-    if (!extractedText) return { error: 'Vision model returned empty. The screenshot may be too small or blurry — try capturing again.' };
+    // Try multiple prompts — moondream/llava respond differently
+    const prompts = [
+      extractPrompt,
+      'Describe all text and code visible in this image.',
+      'What is written in this image?',
+      'Read all the text in this image word by word.'
+    ];
+
+    let extractedText = '';
+    for (const prompt of prompts) {
+      const extractRes = await ollamaRequest('/api/generate', 'POST', {
+        model: visionModel, prompt, images: [finalBase64], stream: false,
+        options: { temperature: 0.1, num_predict: 2048 }
+      });
+      console.log('[pipeline] vision ok:', extractRes.ok, 'prompt:', prompt.substring(0,40), 'length:', extractRes.body?.response?.length);
+      extractedText = (extractRes.body?.response || '').trim();
+      if (extractedText.length > 20) break;
+    }
 
     overlayWindow?.webContents.send('ollama-pipeline-step', { step: 2, label: 'Solving with ' + coderModel.split(':')[0] + '...' });
-    const fullPrompt = solvePrompt + '\n\n---\nProblem extracted from screenshot:\n' + extractedText;
+
+    let fullPrompt;
+    if (extractedText.length > 20) {
+      console.log('[pipeline] extracted:', extractedText.substring(0, 200));
+      fullPrompt = solvePrompt + '\n\n---\nProblem from screenshot:\n' + extractedText;
+    } else {
+      // Vision model returned nothing — send image directly to coder model if it supports vision
+      // Otherwise ask user to type the question
+      console.log('[pipeline] vision empty — sending image directly to coder model');
+      const directRes = await ollamaRequest('/api/generate', 'POST', {
+        model: coderModel, prompt: solvePrompt, images: [finalBase64], stream: false,
+        options: { temperature: 0.2, num_predict: 2048 }
+      });
+      if (directRes.ok && directRes.body?.response?.trim()) {
+        return { text: directRes.body.response, extracted: '' };
+      }
+      return { error: 'Could not read screenshot. Please type your question in the Custom Prompt box and hit Analyze without a screenshot, or switch to Gemini backend.' };
+    }
+
     const solveRes = await ollamaRequest('/api/generate', 'POST', {
       model: coderModel, prompt: fullPrompt, stream: false,
       options: { temperature: 0.2, num_predict: 2048 }
