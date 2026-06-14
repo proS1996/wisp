@@ -285,6 +285,8 @@ ipcMain.handle('get-settings', async () => {
     language: s.get('language', 'Python'),
     mode: s.get('mode', 'full'),
     opacity: s.get('opacity', 95),
+    backend: s.get('backend', 'gemini'),
+    ollamaModel: s.get('ollamaModel', ''),
   };
 });
 
@@ -358,3 +360,77 @@ app.whenReady().then(async () => {
 
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+
+// ─── OLLAMA ──────────────────────────────────────────────────────────────────
+function ollamaRequest(path, method, body) {
+  const http = require('http');
+  return new Promise((resolve, reject) => {
+    const data = body ? JSON.stringify(body) : null;
+    const opts = {
+      hostname: '127.0.0.1', port: 11434, path, method: method || 'GET',
+      headers: { 'Content-Type': 'application/json', ...(data ? { 'Content-Length': Buffer.byteLength(data) } : {}) }
+    };
+    const req = http.request(opts, (res) => {
+      let buf = '';
+      res.on('data', c => { buf += c; });
+      res.on('end', () => {
+        try { resolve({ ok: res.statusCode < 300, status: res.statusCode, body: JSON.parse(buf) }); }
+        catch { resolve({ ok: res.statusCode < 300, status: res.statusCode, body: buf }); }
+      });
+    });
+    req.on('error', reject);
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
+ipcMain.handle('ollama-status', async () => {
+  try {
+    const r = await ollamaRequest('/api/tags', 'GET');
+    if (!r.ok) return { running: false, models: [] };
+    const models = (r.body.models || []).filter(m =>
+      /llava|llama3\.2-vision|bakllava|moondream|minicpm|gemma3|granite3/i.test(m.name)
+    );
+    return { running: true, models: models.map(m => ({ name: m.name, size: m.size })) };
+  } catch {
+    return { running: false, models: [] };
+  }
+});
+
+ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
+  try {
+    const r = await ollamaRequest('/api/generate', 'POST', {
+      model, prompt, images: [imageBase64], stream: false,
+      options: { temperature: 0.2, num_predict: 2048 }
+    });
+    if (!r.ok) return { error: r.body?.error || 'Ollama error ' + r.status };
+    return { text: r.body.response || '' };
+  } catch (e) {
+    return { error: e.message };
+  }
+});
+
+ipcMain.handle('ollama-pull', async (event, model) => {
+  const http = require('http');
+  return new Promise((resolve) => {
+    const body = JSON.stringify({ name: model, stream: true });
+    const opts = {
+      hostname: '127.0.0.1', port: 11434, path: '/api/pull', method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }
+    };
+    const req = http.request(opts, (res) => {
+      res.on('data', (chunk) => {
+        try {
+          chunk.toString().split('\n').filter(Boolean).forEach(line => {
+            const d = JSON.parse(line);
+            overlayWindow?.webContents.send('ollama-pull-progress', d);
+          });
+        } catch {}
+      });
+      res.on('end', () => resolve({ done: true }));
+    });
+    req.on('error', (e) => resolve({ error: e.message }));
+    req.write(body);
+    req.end();
+  });
+});

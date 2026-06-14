@@ -280,11 +280,55 @@
       <button class="ss-add" onclick="takeScreenshot()">+ Add &nbsp;<kbd style="background:var(--surface2);border:1px solid var(--border2);border-radius:3px;padding:1px 4px;font-size:9px;font-family:var(--mono);color:var(--text)">⌘⇧S</kbd></button>
     </div>
 
-    <!-- MODEL -->
+    <!-- BACKEND TOGGLE -->
     <div class="setting-row">
-      <span class="setting-label">Model</span>
-      <div class="pill-group" id="modelGroup">
-        <span style="font-size:10px;color:var(--muted);font-style:italic">Loading…</span>
+      <span class="setting-label">Backend</span>
+      <div class="pill-group" id="backendGroup">
+        <button class="pill active" data-val="gemini" onclick="setBackend('gemini',this)">&#9729; Gemini</button>
+        <button class="pill"        data-val="ollama" onclick="setBackend('ollama',this)">&#128187; Ollama (Free)</button>
+      </div>
+    </div>
+
+    <!-- GEMINI MODELS -->
+    <div id="geminiSection">
+      <div class="setting-row">
+        <span class="setting-label">Model</span>
+        <div class="pill-group" id="modelGroup">
+          <span style="font-size:10px;color:var(--muted);font-style:italic">Loading…</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- OLLAMA SECTION -->
+    <div id="ollamaSection" style="display:none;">
+      <div style="background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:7px;">
+          <span id="ollamaDot" style="width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;"></span>
+          <span id="ollamaStatusText" style="font-size:10px;color:var(--muted);flex:1;">Checking Ollama…</span>
+          <button class="change-btn" onclick="refreshOllamaStatus()">&#8635; Check</button>
+        </div>
+        <div id="ollamaNotRunning" style="display:none;margin-top:8px;font-size:9px;color:var(--muted);line-height:1.7;">
+          Ollama not running. Install from <strong style="color:var(--accent)">ollama.com</strong> then:<br>
+          <code style="background:var(--surface3);padding:2px 6px;border-radius:4px;font-family:var(--mono)">ollama serve</code>
+        </div>
+      </div>
+      <div class="setting-row" id="ollamaModelRow" style="display:none;">
+        <span class="setting-label">Model</span>
+        <div class="pill-group" id="ollamaModelGroup"></div>
+      </div>
+      <div id="ollamaPullSection" style="display:none;">
+        <div style="font-size:9px;color:var(--muted);margin-bottom:5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;">Download vision model</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
+          <button class="preset-btn" onclick="pullModel('llama3.2-vision')">llama3.2-vision <span style="color:var(--muted)">(5GB)</span></button>
+          <button class="preset-btn" onclick="pullModel('moondream')">moondream <span style="color:var(--muted)">(1GB)</span></button>
+          <button class="preset-btn" onclick="pullModel('llava')">llava <span style="color:var(--muted)">(4GB)</span></button>
+        </div>
+        <div id="pullProgress" style="display:none;">
+          <div style="font-size:10px;color:var(--accent);margin-bottom:3px;" id="pullStatus">Pulling…</div>
+          <div style="background:var(--surface3);border-radius:4px;height:4px;overflow:hidden;">
+            <div id="pullBar" style="height:100%;background:var(--accent);width:0%;transition:width .3s;border-radius:4px;"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -438,11 +482,114 @@ async function init() {
     document.querySelector('.content').style.zoom = zoom;
   }
 
-  if (settings.apiKey) {
-    loadModels(settings.apiKey, settings.model);
+  // Restore backend
+  const backend = settings.backend || 'gemini';
+  if (backend === 'ollama') {
+    activatePill('backendGroup', 'ollama');
+    document.getElementById('geminiSection').style.display = 'none';
+    document.getElementById('ollamaSection').style.display = 'block';
+    refreshOllamaStatus();
   } else {
-    renderModelPills(DEFAULT_MODELS, settings.model);
+    if (settings.apiKey) loadModels(settings.apiKey, settings.model);
+    else renderModelPills(DEFAULT_MODELS, settings.model);
   }
+}
+
+// ── BACKEND SWITCH ─────────────────────────────────────────────────────────────
+function setBackend(val, btn) {
+  setPill('backendGroup', btn);
+  window.electronAPI.saveSettings({ backend: val });
+  if (val === 'ollama') {
+    document.getElementById('geminiSection').style.display = 'none';
+    document.getElementById('ollamaSection').style.display = 'block';
+    refreshOllamaStatus();
+  } else {
+    document.getElementById('geminiSection').style.display = 'block';
+    document.getElementById('ollamaSection').style.display = 'none';
+  }
+}
+
+// ── OLLAMA ────────────────────────────────────────────────────────────────────
+let ollamaModels = [];
+
+async function refreshOllamaStatus() {
+  const dot  = document.getElementById('ollamaDot');
+  const text = document.getElementById('ollamaStatusText');
+  const notRunning = document.getElementById('ollamaNotRunning');
+  const modelRow   = document.getElementById('ollamaModelRow');
+  const pullSection = document.getElementById('ollamaPullSection');
+
+  dot.style.background = 'var(--muted)';
+  text.textContent = 'Checking Ollama…';
+  notRunning.style.display = 'none';
+  modelRow.style.display = 'none';
+
+  const status = await window.electronAPI.ollamaStatus();
+
+  if (!status.running) {
+    dot.style.background = 'var(--danger)';
+    text.textContent = 'Ollama not running';
+    notRunning.style.display = 'block';
+    pullSection.style.display = 'none';
+    return;
+  }
+
+  dot.style.background = 'var(--accent2)';
+  ollamaModels = status.models;
+
+  if (ollamaModels.length === 0) {
+    text.textContent = 'Ollama running — no vision model found';
+    pullSection.style.display = 'block';
+    modelRow.style.display = 'none';
+  } else {
+    text.textContent = `Ollama running · ${ollamaModels.length} model${ollamaModels.length > 1 ? 's' : ''} ready`;
+    pullSection.style.display = 'block';
+    modelRow.style.display = 'flex';
+    renderOllamaModelPills(ollamaModels, settings.ollamaModel);
+  }
+}
+
+function renderOllamaModelPills(models, savedModel) {
+  const group = document.getElementById('ollamaModelGroup');
+  group.innerHTML = '';
+  const defaultName = models.find(m => m.name === savedModel)?.name || models[0]?.name;
+  models.forEach(m => {
+    const btn = document.createElement('button');
+    const shortName = m.name.split(':')[0];
+    const sizeMb = m.size ? Math.round(m.size / 1024 / 1024 / 1024 * 10) / 10 + 'GB' : '';
+    btn.className = 'pill' + (m.name === defaultName ? ' active' : '');
+    btn.dataset.val = m.name;
+    btn.title = m.name;
+    btn.textContent = shortName + (sizeMb ? ' · ' + sizeMb : '');
+    btn.onclick = () => { setPill('ollamaModelGroup', btn); window.electronAPI.saveSettings({ ollamaModel: m.name }); };
+    group.appendChild(btn);
+  });
+}
+
+async function pullModel(name) {
+  const pullProgress = document.getElementById('pullProgress');
+  const pullStatus   = document.getElementById('pullStatus');
+  const pullBar      = document.getElementById('pullBar');
+
+  pullProgress.style.display = 'block';
+  pullStatus.textContent = `Pulling ${name}… (this may take a few minutes)`;
+  pullBar.style.width = '0%';
+
+  window.electronAPI.onOllamaPullProgress(d => {
+    if (d.status) pullStatus.textContent = d.status;
+    if (d.total && d.completed) {
+      const pct = Math.round((d.completed / d.total) * 100);
+      pullBar.style.width = pct + '%';
+      pullStatus.textContent = `Pulling ${name}… ${pct}%`;
+    }
+    if (d.status === 'success') {
+      pullStatus.textContent = `${name} ready!`;
+      pullBar.style.width = '100%';
+      setTimeout(() => { pullProgress.style.display = 'none'; refreshOllamaStatus(); }, 1500);
+    }
+  });
+
+  await window.electronAPI.ollamaPull(name);
 }
 
 // ── MODELS ────────────────────────────────────────────────────────────────────
@@ -567,14 +714,23 @@ function clearShots() {
 let rateLimitTimer = null;
 
 async function analyze() {
-  if (!settings.apiKey) { showError('No API key. Press ⌘⇧C to open Settings and add your Gemini key.'); return; }
   if (!screenshots.length) { showError('No screenshot. Click Capture Screen or press ⌘⇧S.'); return; }
 
-  const model = getPill('modelGroup') || 'gemini-2.0-flash-lite';
-  const lang  = getPill('langGroup')  || 'Python';
-  const mode  = getPill('modeGroup')  || 'full';
+  const backend = getPill('backendGroup') || 'gemini';
+  const lang    = getPill('langGroup')    || 'Python';
+  const mode    = getPill('modeGroup')    || 'full';
   const customPrompt = document.getElementById('customPromptInput')?.value || '';
 
+  // ── Route to Ollama if selected ──────────────────────────────────────
+  if (backend === 'ollama') {
+    await analyzeWithOllama(lang, mode, customPrompt);
+    return;
+  }
+
+  // ── Gemini path ───────────────────────────────────────────────────────
+  if (!settings.apiKey) { showError('No API key. Press ⌘⇧C to open Settings and add your Gemini key.'); return; }
+
+  const model = getPill('modelGroup') || 'gemini-2.0-flash-lite';
   window.electronAPI.saveSettings({ model, language: lang, mode, customPrompt });
 
   showThinking(model, screenshots.length);
@@ -680,6 +836,49 @@ function showRateLimitFinal(model) {
     </div>`;
   document.getElementById('resetBtn').classList.add('show');
   document.getElementById('analyzeBtn').disabled = false;
+}
+
+// ── OLLAMA ANALYZE ────────────────────────────────────────────────────────────
+async function analyzeWithOllama(lang, mode, customPrompt) {
+  const model = getPill('ollamaModelGroup') || (ollamaModels[0]?.name);
+  if (!model) {
+    showError('No Ollama vision model found. Download one using the buttons above.');
+    return;
+  }
+
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('resultArea').innerHTML = `
+    <div class="thinking">
+      <div class="dots"><span></span><span></span><span></span></div>
+      Running locally with ${model.split(':')[0]}… (no limits, no internet)
+    </div>`;
+
+  const prompt = buildPrompt(lang, mode, screenshots.length);
+
+  // For multiple screenshots, analyze each and combine
+  try {
+    let combinedText = '';
+    for (let i = 0; i < screenshots.length; i++) {
+      const result = await window.electronAPI.ollamaAnalyze({
+        model,
+        imageBase64: screenshots[i],
+        prompt: screenshots.length > 1
+          ? (i === 0 ? 'This is part 1 of a multi-part question. Describe what you see briefly.' : prompt)
+          : prompt
+      });
+      if (result.error) {
+        showError('Ollama error: ' + result.error);
+        return;
+      }
+      combinedText += result.text + '\n';
+    }
+    renderResult(combinedText.trim(), lang);
+    window.electronAPI.saveSettings({ ollamaModel: model, language: lang, mode, customPrompt });
+  } catch(e) {
+    showError('Ollama error: ' + e.message);
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
 }
 
 function buildPrompt(lang, mode, count) {
