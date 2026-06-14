@@ -386,15 +386,17 @@ function ollamaRequest(path, method, body) {
 }
 
 ipcMain.handle('ollama-status', async () => {
+  console.log('[main] ollama-status IPC called');
   try {
     const r = await ollamaRequest('/api/tags', 'GET');
+    console.log('[main] ollama /api/tags response status:', r.status, 'ok:', r.ok);
+    console.log('[main] ollama models raw:', JSON.stringify(r.body?.models?.map(m => ({ name: m.name, cap: m.capabilities }))));
     if (!r.ok) return { running: false, visionModels: [], coderModels: [] };
     const all = (r.body.models || []).map(m => ({
       name: m.name,
       size: m.size,
       capabilities: m.capabilities || []
     }));
-    // Use capabilities array from Ollama API (most reliable)
     const visionModels = all.filter(m =>
       m.capabilities.includes('vision') ||
       /llava|llama3\.2-vision|bakllava|moondream|minicpm-v/i.test(m.name)
@@ -405,8 +407,10 @@ ipcMain.handle('ollama-status', async () => {
         m.capabilities.includes('completion')
       ) && !/llava|llama3\.2-vision|bakllava|moondream|minicpm-v/i.test(m.name)
     );
+    console.log('[main] visionModels:', visionModels.map(m=>m.name), 'coderModels:', coderModels.map(m=>m.name));
     return { running: true, visionModels, coderModels, all };
   } catch (e) {
+    console.error('[main] ollama-status error:', e.message);
     return { running: false, visionModels: [], coderModels: [], all: [], error: e.message };
   }
 });

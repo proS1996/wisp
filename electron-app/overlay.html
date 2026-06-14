@@ -550,6 +550,8 @@ let ollamaVisionModels = [];
 let ollamaCoderModels  = [];
 
 async function refreshOllamaStatus() {
+  console.log('[Ollama] refreshOllamaStatus called');
+
   const dot              = document.getElementById('ollamaDot');
   const text             = document.getElementById('ollamaStatusText');
   const notRunning       = document.getElementById('ollamaNotRunning');
@@ -557,28 +559,44 @@ async function refreshOllamaStatus() {
   const coderRow         = document.getElementById('ollamaCoderRow');
   const modelfileSection = document.getElementById('ollamaModelfileSection');
 
+  console.log('[Ollama] DOM elements:', { dot:!!dot, text:!!text, visionRow:!!visionRow, coderRow:!!coderRow });
+
+  if (!dot || !text) {
+    console.error('[Ollama] Critical DOM elements missing! ollamaSection may not be visible.');
+    return;
+  }
+
   dot.style.background = '#888';
   text.textContent = 'Checking Ollama…';
-  notRunning.style.display = 'none';
-  if (visionRow) visionRow.style.display = 'none';
-  if (coderRow)  coderRow.style.display  = 'none';
+  if (notRunning) notRunning.style.display = 'none';
+  if (visionRow)  visionRow.style.display  = 'none';
+  if (coderRow)   coderRow.style.display   = 'none';
   if (modelfileSection) modelfileSection.style.display = 'none';
+
+  console.log('[Ollama] calling window.electronAPI.ollamaStatus...');
+  console.log('[Ollama] electronAPI exists:', !!window.electronAPI);
+  console.log('[Ollama] ollamaStatus fn:', typeof window.electronAPI?.ollamaStatus);
 
   let status;
   try {
     status = await window.electronAPI.ollamaStatus();
+    console.log('[Ollama] status response:', JSON.stringify(status));
   } catch(e) {
-    dot.style.background = 'red';
+    console.error('[Ollama] IPC call threw:', e);
+    dot.style.background = '#e05252';
     text.textContent = 'IPC error: ' + e.message;
     return;
   }
 
   if (!status || !status.running) {
+    console.warn('[Ollama] not running, status:', status);
     dot.style.background = '#e05252';
     text.textContent = 'Ollama not running — run: ollama serve';
     if (notRunning) notRunning.style.display = 'block';
     return;
   }
+
+  console.log('[Ollama] running! visionModels:', status.visionModels, 'coderModels:', status.coderModels);
 
   dot.style.background = '#3ecf8e';
   ollamaVisionModels = status.visionModels || [];
@@ -598,6 +616,8 @@ async function refreshOllamaStatus() {
     renderModelPillGroup('ollamaCoderGroup', ollamaCoderModels, settings.ollamaCoderModel, 'ollamaCoderModel');
     if (modelfileSection) modelfileSection.style.display = 'block';
   }
+
+  console.log('[Ollama] UI update complete');
 }
 
 function renderModelPillGroup(groupId, models, savedName, settingKey) {
