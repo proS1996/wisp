@@ -564,11 +564,13 @@ function clearShots() {
 }
 
 // ── ANALYZE ───────────────────────────────────────────────────────────────────
+let rateLimitTimer = null;
+
 async function analyze() {
   if (!settings.apiKey) { showError('No API key. Press ⌘⇧C to open Settings and add your Gemini key.'); return; }
   if (!screenshots.length) { showError('No screenshot. Click Capture Screen or press ⌘⇧S.'); return; }
 
-  const model = getPill('modelGroup') || 'gemini-2.0-flash';
+  const model = getPill('modelGroup') || 'gemini-2.0-flash-lite';
   const lang  = getPill('langGroup')  || 'Python';
   const mode  = getPill('modeGroup')  || 'full';
   const customPrompt = document.getElementById('customPromptInput')?.value || '';
@@ -578,34 +580,106 @@ async function analyze() {
   showThinking(model, screenshots.length);
   document.getElementById('analyzeBtn').disabled = true;
 
-  try {
-    const prompt = buildPrompt(lang, mode, screenshots.length);
-    const imageParts = screenshots.map(b64 => ({ inlineData: { mimeType:'image/png', data:b64 } }));
-    const data = await window.electronAPI.analyzeImage({ apiKey: settings.apiKey, model, imageParts, prompt });
+  const prompt    = buildPrompt(lang, mode, screenshots.length);
+  const imageParts = screenshots.map(b64 => ({ inlineData: { mimeType:'image/png', data:b64 } }));
 
-    if (data.error) {
-      const code = data.error.code, msg = data.error.message || '';
-      if (code===404 || msg.includes('not found') || msg.includes('not supported'))
-        showError(`Model "${model}" not available. Select a different model.`);
-      else if (code===429)
-        showError('Rate limit hit. Wait a moment and try again.');
-      else if (code===403)
-        showError(`Access denied for "${model}". Try 2.0 Flash instead.`);
-      else if (msg.includes('API_KEY') || code===400)
-        showError('Invalid API key. Press ⌘⇧C → Change Key.');
-      else
-        showError(`Gemini error (${code}): ${msg}`);
+  // Auto-retry up to 3 times on 429, with exponential backoff
+  const MAX_RETRIES = 3;
+  const RETRY_DELAYS = [15, 30, 60]; // seconds
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const data = await window.electronAPI.analyzeImage({ apiKey: settings.apiKey, model, imageParts, prompt });
+
+      if (data.error) {
+        const code = data.error.code, msg = data.error.message || '';
+
+        // ── Rate limit → auto-retry with countdown ──────────────────
+        if (code === 429 || msg.toLowerCase().includes('quota') || msg.toLowerCase().includes('rate')) {
+          if (attempt < MAX_RETRIES) {
+            const waitSec = RETRY_DELAYS[attempt];
+            await showRateLimitCountdown(waitSec, attempt + 1, MAX_RETRIES, model);
+            continue; // retry
+          } else {
+            showRateLimitFinal(model);
+            return;
+          }
+        }
+
+        // ── Other errors — no retry ──────────────────────────────────
+        if (code===404 || msg.includes('not found') || msg.includes('not supported'))
+          showError(`Model "${model}" not available. Select a different model.`);
+        else if (code===403)
+          showError(`Access denied for "${model}". Try 2.0 Lite 🆓 instead.`);
+        else if (msg.includes('API_KEY') || code===400)
+          showError('Invalid API key. Press ⌘⇧C → Change Key.');
+        else
+          showError(`Gemini error (${code}): ${msg}`);
+        return;
+      }
+
+      // ── Success ──────────────────────────────────────────────────
+      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      renderResult(raw, lang);
       return;
+
+    } catch(e) {
+      if (attempt === MAX_RETRIES) showError(`Error: ${e.message}`);
+      else await new Promise(r => setTimeout(r, RETRY_DELAYS[attempt] * 1000));
     }
-
-    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    renderResult(raw, lang);
-
-  } catch(e) {
-    showError(`Error: ${e.message}`);
-  } finally {
-    document.getElementById('analyzeBtn').disabled = false;
   }
+
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+// Shows a live countdown then resolves so analyze() can retry
+function showRateLimitCountdown(totalSec, attempt, maxRetries, model) {
+  return new Promise(resolve => {
+    let remaining = totalSec;
+    const render = () => {
+      document.getElementById('resultArea').innerHTML = `
+        <div class="error-msg" style="text-align:center;padding:14px 12px;">
+          <div style="font-size:18px;margin-bottom:6px;">⏳</div>
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;">
+            Rate limit hit — auto-retrying
+          </div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:10px;">
+            Attempt ${attempt} of ${maxRetries} · switching to free quota window
+          </div>
+          <div style="font-size:28px;font-weight:800;color:var(--accent);font-family:var(--mono);margin-bottom:8px;">
+            ${remaining}s
+          </div>
+          <div style="font-size:9px;color:var(--muted);">
+            Tip: switch to <strong style="color:var(--accent2)">2.0 Lite 🆓</strong> or <strong style="color:var(--accent2)">1.5 Flash 8B 🆓</strong> for higher free limits
+          </div>
+        </div>`;
+    };
+    render();
+    const interval = setInterval(() => {
+      remaining--;
+      if (remaining <= 0) {
+        clearInterval(interval);
+        showThinking(model, 0);
+        resolve();
+      } else {
+        render();
+      }
+    }, 1000);
+  });
+}
+
+function showRateLimitFinal(model) {
+  document.getElementById('resultArea').innerHTML = `
+    <div class="error-msg">
+      <strong>🚫 Rate limit exhausted after 3 retries</strong><br><br>
+      Your free-tier quota for <code style="font-family:var(--mono);font-size:10px">${model}</code> is used up for now.<br><br>
+      <strong>Quick fixes:</strong><br>
+      · Switch to <strong>2.0 Lite 🆓</strong> or <strong>1.5 Flash 8B 🆓</strong> (higher free limits)<br>
+      · Wait ~1 minute and try again<br>
+      · Get a new API key at <strong>aistudio.google.com</strong>
+    </div>`;
+  document.getElementById('resetBtn').classList.add('show');
+  document.getElementById('analyzeBtn').disabled = false;
 }
 
 function buildPrompt(lang, mode, count) {
