@@ -120,6 +120,37 @@
   .prompt-clear:hover { color:var(--danger); }
   .prompt-chars { font-size:9px; color:var(--muted); font-family:var(--mono); }
 
+  /* ── VOICE INPUT ─────────────────────────────────────────── */
+  .voice-btn {
+    display:flex; align-items:center; justify-content:center; gap:5px;
+    padding:5px 10px; border-radius:7px; border:1px solid var(--border2);
+    background:var(--surface2); color:var(--muted); font-size:10px; font-weight:600;
+    cursor:pointer; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif;
+    transition:all .2s; white-space:nowrap; flex-shrink:0;
+  }
+  .voice-btn:hover { color:var(--text); border-color:rgba(255,255,255,.25); }
+  .voice-btn.listening {
+    background:rgba(240,95,95,.15); border-color:rgba(240,95,95,.5);
+    color:var(--danger); animation:pulse-border 1.2s ease-in-out infinite;
+  }
+  .voice-btn .mic-icon { font-size:12px; line-height:1; }
+  .voice-dot {
+    width:6px; height:6px; border-radius:50%; background:var(--danger);
+    display:none; animation:blink-dot .8s ease-in-out infinite;
+  }
+  .voice-btn.listening .voice-dot { display:block; }
+  .voice-btn.listening .mic-label { display:none; }
+  .voice-btn .stop-label { display:none; }
+  .voice-btn.listening .stop-label { display:inline; }
+  .voice-status {
+    font-size:9px; color:var(--muted); font-style:italic;
+    padding:2px 0; min-height:14px; transition:color .2s;
+  }
+  .voice-status.active { color:var(--danger); }
+  .voice-status.done   { color:var(--accent2); }
+  @keyframes pulse-border { 0%,100%{box-shadow:0 0 0 0 rgba(240,95,95,.3)} 50%{box-shadow:0 0 0 4px rgba(240,95,95,0)} }
+  @keyframes blink-dot    { 0%,100%{opacity:1} 50%{opacity:.2} }
+
   /* RESULTS */
   .result-area { font-size:12px; line-height:1.65; -webkit-user-select:text; user-select:text; }
   .section-head { font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:10px 0 5px; display:flex; align-items:center; gap:6px; }
@@ -278,9 +309,17 @@
           <button class="preset-btn" data-prompt="direct-solution" onclick="applyPreset(this,'direct-solution')">Code Only</button>
           <button class="preset-btn" data-prompt="explain-only" onclick="applyPreset(this,'explain-only')">Explain</button>
         </div>
-        <textarea class="prompt-textarea" id="customPromptInput"
-          placeholder="Paste your JS question here (Ollama mode) or add custom instructions (Gemini mode)…"
-          oninput="onPromptInput()"></textarea>
+        <div style="position:relative;-webkit-app-region:no-drag;">
+          <textarea class="prompt-textarea" id="customPromptInput"
+            placeholder="Paste your JS question here (Ollama mode) or add custom instructions (Gemini mode)…"
+            oninput="onPromptInput()" style="padding-right:46px;"></textarea>
+          <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()" title="Voice input — speak your question"
+            style="position:absolute;right:6px;top:6px;padding:5px 7px;">
+            <span class="mic-icon">🎙</span>
+            <span class="voice-dot"></span>
+          </button>
+        </div>
+        <div class="voice-status" id="voiceStatus"></div>
         <div class="prompt-footer">
           <button class="prompt-clear" onclick="clearPrompt()">✕ Clear</button>
           <span class="prompt-chars" id="promptChars">0 chars</span>
@@ -314,6 +353,7 @@
       <kbd>⌘⇧S</kbd> Screenshot &nbsp;·&nbsp;
       <kbd>⌘⇧↵</kbd> Analyze &nbsp;·&nbsp;
       <kbd>⌘⇧R</kbd> Reset &nbsp;·&nbsp;
+      <kbd>⌘⇧V</kbd> Voice &nbsp;·&nbsp;
       <kbd>⌘⇧Space</kbd> Toggle &nbsp;·&nbsp;
       <kbd>⌘⇧C</kbd> Settings
     </div>
@@ -860,13 +900,134 @@ function showZoomToast(z) {
   zoomTimer = setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(-50%) scale(0.8)'; }, 1000);
 }
 
+// ── VOICE INPUT ───────────────────────────────────────────────────────────────
+let recognition      = null;
+let isListening      = false;
+let voiceTranscript  = '';
+
+function initSpeechRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+
+  const r = new SR();
+  r.continuous      = true;   // keep listening until manually stopped
+  r.interimResults  = true;   // show live results
+  r.lang            = 'en-US';
+  r.maxAlternatives = 1;
+
+  r.onstart = () => {
+    isListening = true;
+    voiceTranscript = document.getElementById('customPromptInput').value;
+    updateVoiceUI(true, '🔴 Listening… speak your question');
+  };
+
+  r.onresult = (e) => {
+    let interim = '';
+    let final   = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) final += t;
+      else interim += t;
+    }
+    if (final) voiceTranscript += (voiceTranscript && !voiceTranscript.endsWith(' ') ? ' ' : '') + final.trim();
+    const ta = document.getElementById('customPromptInput');
+    ta.value = voiceTranscript + (interim ? ' ' + interim : '');
+    onPromptInput();
+    updateVoiceStatus('🔴 ' + (interim ? interim.slice(-60) + '…' : 'Listening…'), 'active');
+  };
+
+  r.onerror = (e) => {
+    if (e.error === 'not-allowed') {
+      updateVoiceUI(false, '⚠ Microphone access denied');
+    } else if (e.error === 'no-speech') {
+      updateVoiceStatus('No speech detected — try again', 'done');
+    } else {
+      updateVoiceUI(false, '⚠ Error: ' + e.error);
+    }
+  };
+
+  r.onend = () => {
+    if (isListening) {
+      // Restarted mid-session (browser auto-stops after silence); keep going
+      try { r.start(); return; } catch {}
+    }
+    isListening = false;
+    const ta = document.getElementById('customPromptInput');
+    ta.value = voiceTranscript;
+    onPromptInput();
+    updateVoiceUI(false, voiceTranscript.trim() ? '✓ Voice captured — edit if needed' : '');
+  };
+
+  return r;
+}
+
+function toggleVoice() {
+  if (!isListening) {
+    startVoice();
+  } else {
+    stopVoice();
+  }
+}
+
+function startVoice() {
+  if (!recognition) recognition = initSpeechRecognition();
+  if (!recognition) {
+    updateVoiceStatus('⚠ Speech recognition not supported in this browser', 'active');
+    return;
+  }
+  // Ensure Custom Prompt panel is open
+  const body = document.getElementById('promptBody');
+  if (!body.classList.contains('show')) {
+    body.classList.add('show');
+    document.getElementById('promptChevron').classList.add('open');
+  }
+  voiceTranscript = document.getElementById('customPromptInput').value;
+  try { recognition.start(); } catch (e) { /* already running */ }
+}
+
+function stopVoice() {
+  isListening = false;
+  if (recognition) try { recognition.stop(); } catch {}
+  updateVoiceUI(false, voiceTranscript.trim() ? '✓ Done — edit or hit Analyze' : '');
+}
+
+function updateVoiceUI(listening, statusText) {
+  const btn = document.getElementById('voiceBtn');
+  if (listening) {
+    btn.classList.add('listening');
+  } else {
+    btn.classList.remove('listening');
+  }
+  updateVoiceStatus(statusText, listening ? 'active' : (statusText.startsWith('✓') ? 'done' : ''));
+}
+
+function updateVoiceStatus(text, cls) {
+  const el = document.getElementById('voiceStatus');
+  el.textContent = text;
+  el.className = 'voice-status' + (cls ? ' ' + cls : '');
+}
+
+// Stop voice when analyzing or resetting
+const _origAnalyze = analyze;
+analyze = async function() { if (isListening) stopVoice(); await _origAnalyze(); };
+const _origResetAll = resetAll;
+resetAll = function() { if (isListening) stopVoice(); _origResetAll(); updateVoiceStatus('', ''); };
+
 // ── EVENTS ────────────────────────────────────────────────────────────────────
 window.electronAPI.onScreenshotCaptured(b64 => { addShot(b64); });
 window.electronAPI.onClearResult(() => resetAll());
 window.electronAPI.onTriggerAnalyze(() => analyze());
+window.electronAPI.onToggleVoice(() => toggleVoice());
 window.electronAPI.onSettingsUpdated(s => {
   settings = { ...settings, ...s };
   if (s.apiKey && getPill('backendGroup') === 'gemini') loadModels(s.apiKey, s.model);
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'V') {
+    e.preventDefault();
+    toggleVoice();
+  }
 });
 
 document.addEventListener('wheel', e => {

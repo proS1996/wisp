@@ -209,6 +209,9 @@ function registerShortcuts() {
   globalShortcut.register('CommandOrControl+Shift+R', () => {
     overlayWindow?.webContents.send('clear-result');
   });
+  globalShortcut.register('CommandOrControl+Shift+V', () => {
+    overlayWindow?.webContents.send('toggle-voice');
+  });
   globalShortcut.register('CommandOrControl+Shift+Return', () => {
     overlayWindow?.webContents.send('trigger-analyze');
   });

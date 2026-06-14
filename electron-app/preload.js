@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onScreenshotError:     (cb) => ipcRenderer.on('screenshot-error',       () => cb()),
   onClearResult:         (cb) => ipcRenderer.on('clear-result',           () => cb()),
   onTriggerAnalyze:      (cb) => ipcRenderer.on('trigger-analyze',        () => cb()),
+  onToggleVoice:         (cb) => ipcRenderer.on('toggle-voice',           () => cb()),
   onSettingsUpdated:     (cb) => ipcRenderer.on('settings-updated',       (_, d) => cb(d)),
   onOllamaPullProgress:  (cb) => ipcRenderer.on('ollama-pull-progress',   (_, d) => cb(d)),
 });
