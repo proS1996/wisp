@@ -339,26 +339,49 @@ ipcMain.handle('set-opacity', (_, value) => {
 
 // ─── VOICE TRANSCRIPTION (Gemini audio) ──────────────────────────────────────
 ipcMain.handle('transcribe-audio', async (_, { apiKey, audioBase64, mimeType }) => {
-  try {
-    const model = 'gemini-1.5-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-    const body = {
-      contents: [{
-        parts: [
-          { inline_data: { mime_type: mimeType || 'audio/webm', data: audioBase64 } },
-          { text: 'Transcribe this audio exactly as spoken. Return only the transcribed text, nothing else. If it sounds like a coding interview question, preserve technical terms accurately.' }
-        ]
-      }],
-      generationConfig: { temperature: 0, maxOutputTokens: 512 }
-    };
-    const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const data = await resp.json();
-    if (data.error) return { error: data.error.message };
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
-    return { text };
-  } catch (e) {
-    return { error: e.message };
+  // Gemini audio support: normalize mimeType to what the API accepts
+  // It accepts: audio/webm, audio/mp4, audio/mpeg, audio/wav, audio/ogg, audio/flac
+  let cleanMime = (mimeType || 'audio/webm').split(';')[0].trim();
+  if (!cleanMime || cleanMime === 'audio/x-matroska') cleanMime = 'audio/webm';
+
+  // Try models in order until one works
+  const MODELS = ['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-flash-8b'];
+
+  for (const model of MODELS) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const body = {
+        contents: [{
+          parts: [
+            { inline_data: { mime_type: cleanMime, data: audioBase64 } },
+            { text: 'Transcribe this audio exactly as spoken. Return only the transcribed text, no preamble, no quotes, no explanation. Preserve technical terms like variable names, algorithm names, and programming concepts accurately.' }
+          ]
+        }],
+        generationConfig: { temperature: 0, maxOutputTokens: 512 }
+      };
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await resp.json();
+      if (data.error) {
+        const msg = data.error.message || '';
+        // If model not found or not supported, try next
+        if (msg.includes('not found') || msg.includes('not supported') || data.error.code === 404) {
+          console.log(`Transcription: ${model} not available, trying next…`);
+          continue;
+        }
+        return { error: msg };
+      }
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+      console.log(`Transcription success with ${model}: "${text.slice(0, 60)}"`);
+      return { text };
+    } catch (e) {
+      console.log(`Transcription: ${model} threw ${e.message}, trying next…`);
+    }
   }
+  return { error: 'No available Gemini model could transcribe the audio. Check your API key.' };
 });
 
 ipcMain.on('close-overlay', () => { overlayWindow?.hide(); isVisible = false; });
