@@ -385,21 +385,36 @@ let screenshots = [];
 let settings    = {};
 
 const DEFAULT_MODELS = [
-  { id:'gemini-2.0-flash',    label:'2.0 Flash' },
-  { id:'gemini-1.5-flash',    label:'1.5 Flash' },
-  { id:'gemini-1.5-flash-8b', label:'1.5 Flash 8B' },
+  { id:'gemini-2.0-flash-lite',        label:'2.0 Lite 🆓' },
+  { id:'gemini-2.0-flash',             label:'2.0 Flash' },
+  { id:'gemini-1.5-flash-8b',          label:'1.5 Flash 8B 🆓' },
+  { id:'gemini-1.5-flash',             label:'1.5 Flash' },
 ];
 
 const NICE_NAMES = {
-  'gemini-2.5-pro':                 '2.5 Pro 🔑',
-  'gemini-2.5-flash':               '2.5 Flash ⚡',
-  'gemini-2.5-flash-preview-05-20': '2.5 Flash ⚡',
-  'gemini-2.5-flash-preview-04-17': '2.5 Flash',
-  'gemini-2.0-flash':               '2.0 Flash',
-  'gemini-2.0-flash-lite':          '2.0 Lite',
-  'gemini-1.5-flash':               '1.5 Flash',
-  'gemini-1.5-flash-8b':            '1.5 Flash 8B',
-  'gemini-1.5-pro':                 '1.5 Pro',
+  // ── Gemini 2.5 ──────────────────────────────────────────
+  'gemini-2.5-pro':                       '2.5 Pro 🔑',
+  'gemini-2.5-pro-preview-06-05':         '2.5 Pro 🔑',
+  'gemini-2.5-pro-preview-05-06':         '2.5 Pro 🔑',
+  'gemini-2.5-flash':                     '2.5 Flash ⚡',
+  'gemini-2.5-flash-preview-05-20':       '2.5 Flash ⚡',
+  'gemini-2.5-flash-preview-04-17':       '2.5 Flash',
+  'gemini-2.5-flash-lite-preview-06-17':  '2.5 Lite 🆓',
+  // ── Gemini 2.0 ──────────────────────────────────────────
+  'gemini-2.0-flash':                     '2.0 Flash',
+  'gemini-2.0-flash-latest':              '2.0 Flash',
+  'gemini-2.0-flash-lite':               '2.0 Lite 🆓',
+  'gemini-2.0-flash-lite-latest':        '2.0 Lite 🆓',
+  'gemini-2.0-flash-exp':                '2.0 Flash Exp 🆓',
+  'gemini-2.0-flash-thinking-exp':       '2.0 Think Exp 🆓',
+  'gemini-2.0-flash-thinking-exp-01-21': '2.0 Think Exp 🆓',
+  // ── Gemini 1.5 ──────────────────────────────────────────
+  'gemini-1.5-flash':                    '1.5 Flash',
+  'gemini-1.5-flash-latest':             '1.5 Flash',
+  'gemini-1.5-flash-8b':                 '1.5 Flash 8B 🆓',
+  'gemini-1.5-flash-8b-latest':          '1.5 Flash 8B 🆓',
+  'gemini-1.5-pro':                      '1.5 Pro',
+  'gemini-1.5-pro-latest':               '1.5 Pro',
 };
 
 // ── INIT ──────────────────────────────────────────────────────────────────────
@@ -443,7 +458,12 @@ async function loadModels(apiKey, savedModel) {
       return;
     }
 
-    const ORDER = ['2.5 Flash ⚡','2.5 Flash','2.0 Flash','2.0 Lite','1.5 Flash','1.5 Flash 8B','1.5 Pro','2.5 Pro 🔑'];
+    const ORDER = [
+      '2.5 Flash ⚡','2.5 Flash','2.5 Lite 🆓',
+      '2.0 Flash','2.0 Lite 🆓','2.0 Flash Exp 🆓','2.0 Think Exp 🆓',
+      '1.5 Flash','1.5 Flash 8B 🆓','1.5 Pro',
+      '2.5 Pro 🔑',
+    ];
     const supported = data.models
       .filter(m => {
         const id = m.name.replace('models/','');

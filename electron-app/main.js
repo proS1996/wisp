@@ -249,7 +249,7 @@ ipcMain.handle('fetch-models', async (_, apiKey) => {
   try {
     const { net } = require('electron');
     const request = net.request(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}&pageSize=50`
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}&pageSize=100`
     );
     return await new Promise((resolve, reject) => {
       let body = '';
@@ -281,7 +281,7 @@ ipcMain.handle('get-settings', async () => {
   const s = await getStore();
   return {
     apiKey: s.get('apiKey', ''),
-    model: s.get('model', 'gemini-2.0-flash'),
+    model: s.get('model', 'gemini-2.0-flash-lite'),
     language: s.get('language', 'Python'),
     mode: s.get('mode', 'full'),
     opacity: s.get('opacity', 95),
