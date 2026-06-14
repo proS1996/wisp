@@ -968,20 +968,25 @@ async function analyzeWithOllama(lang, mode, customPrompt) {
   try {
     // Handle multiple screenshots — extract all, then solve combined
     let allExtracted = '';
+    console.log('[analyzeOllama] screenshots count:', screenshots.length, 'visionModel:', visionModel, 'coderModel:', coderModel);
     for (let i = 0; i < screenshots.length; i++) {
+      const shot = screenshots[i];
+      console.log('[analyzeOllama] screenshot['+i+'] type:', typeof shot, 'length:', shot?.length, 'prefix:', shot?.substring(0,30));
+      if (!shot || shot.length < 100) { showError('Screenshot is empty or too small. Try capturing again.'); return; }
       if (screenshots.length > 1) showOllamaStep(1, 'Reading screenshot ' + (i+1) + ' of ' + screenshots.length + '...');
+      console.log('[analyzeOllama] calling ollamaPipeline IPC...');
       const result = await window.electronAPI.ollamaPipeline({
         visionModel,
         coderModel,
-        imageBase64: screenshots[i],
+        imageBase64: shot,
         extractPrompt,
         solvePrompt: screenshots.length > 1 && i < screenshots.length - 1
           ? 'Extract this text only, do not solve yet: '
           : solvePrompt
       });
+      console.log('[analyzeOllama] pipeline result:', JSON.stringify(result).substring(0, 200));
       if (result.error) { showError('Ollama: ' + result.error); return; }
       if (i === screenshots.length - 1) {
-        // Last screenshot — this has the final answer
         renderResult(result.text, lang);
       } else {
         allExtracted += result.extracted + '\n';
