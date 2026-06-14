@@ -436,12 +436,21 @@ ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
 ipcMain.handle('ollama-pipeline', async (event, { visionModel, coderModel, imageBase64, extractPrompt, solvePrompt }) => {
   try {
     overlayWindow?.webContents.send('ollama-pipeline-step', { step: 1, label: 'Reading screenshot with ' + visionModel.split(':')[0] + '...' });
-    console.log('[pipeline] calling vision model:', visionModel, 'prompt:', extractPrompt.substring(0, 80));
+    console.log('[pipeline] calling vision model:', visionModel);
+    console.log('[pipeline] imageBase64 length:', imageBase64?.length, 'type:', typeof imageBase64);
+    console.log('[pipeline] imageBase64 prefix:', imageBase64?.substring(0, 30));
+    console.log('[pipeline] prompt:', extractPrompt);
+
+    // Strip data URI prefix if present (Ollama needs raw base64 only)
+    const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
+    console.log('[pipeline] cleanBase64 length:', cleanBase64?.length, 'prefix:', cleanBase64?.substring(0, 20));
+
     const extractRes = await ollamaRequest('/api/generate', 'POST', {
-      model: visionModel, prompt: extractPrompt, images: [imageBase64], stream: false,
+      model: visionModel, prompt: extractPrompt, images: [cleanBase64], stream: false,
       options: { temperature: 0.1, num_predict: 2048 }
     });
-    console.log('[pipeline] vision response ok:', extractRes.ok, 'text length:', extractRes.body?.response?.length);
+    console.log('[pipeline] vision response ok:', extractRes.ok, 'status:', extractRes.status, 'text length:', extractRes.body?.response?.length);
+    console.log('[pipeline] full response body keys:', Object.keys(extractRes.body || {}));
     if (!extractRes.ok) return { error: extractRes.body?.error || 'Vision model error: ' + extractRes.status };
     const extractedText = (extractRes.body.response || '').trim();
     console.log('[pipeline] extracted text preview:', extractedText.substring(0, 200));
