@@ -366,17 +366,22 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
 function ollamaRequest(path, method, body) {
   const http = require('http');
   return new Promise((resolve, reject) => {
-    const data = body ? JSON.stringify(body) : null;
+    // Use Buffer to correctly handle large base64 payloads (screenshots)
+    const data = body ? Buffer.from(JSON.stringify(body), 'utf8') : null;
     const opts = {
       hostname: '127.0.0.1', port: 11434, path, method: method || 'GET',
-      headers: { 'Content-Type': 'application/json', ...(data ? { 'Content-Length': Buffer.byteLength(data) } : {}) }
+      headers: {
+        'Content-Type': 'application/json',
+        ...(data ? { 'Content-Length': data.length } : {})
+      }
     };
     const req = http.request(opts, (res) => {
-      let buf = '';
-      res.on('data', c => { buf += c; });
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
       res.on('end', () => {
-        try { resolve({ ok: res.statusCode < 300, status: res.statusCode, body: JSON.parse(buf) }); }
-        catch { resolve({ ok: res.statusCode < 300, status: res.statusCode, body: buf }); }
+        const raw = Buffer.concat(chunks).toString('utf8');
+        try { resolve({ ok: res.statusCode < 300, status: res.statusCode, body: JSON.parse(raw) }); }
+        catch { resolve({ ok: res.statusCode < 300, status: res.statusCode, body: raw }); }
       });
     });
     req.on('error', reject);
