@@ -483,7 +483,8 @@ ipcMain.handle('ollama-status', async () => {
         m.capabilities.includes('completion')
       ) && !/llava|llama3\.2-vision|bakllava|moondream|minicpm-v/i.test(m.name)
     );
-    return { running: true, visionModels, coderModels, all };
+    const whisperModels = all.filter(m => /whisper/i.test(m.name));
+    return { running: true, visionModels, coderModels, whisperModels, all };
   } catch (e) {
     console.error('[main] ollama-status error:', e.message);
     return { running: false, visionModels: [], coderModels: [], all: [], error: e.message };
@@ -500,6 +501,42 @@ ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
     return { text: r.body.response || '' };
   } catch (e) {
     return { error: e.message };
+  }
+});
+
+// ─── OLLAMA VOICE TRANSCRIPTION (whisper model) ───────────────────────────────
+ipcMain.handle('ollama-transcribe', async (_, { audioBase64, mimeType, whisperModel }) => {
+  const fs   = require('fs');
+  const os   = require('os');
+  const path = require('path');
+
+  const model = whisperModel || 'whisper';
+
+  // Write audio blob to a temp file so Ollama can read it
+  const ext     = (mimeType || 'audio/webm').split(';')[0].split('/')[1] || 'webm';
+  const tmpAudio = path.join(os.tmpdir(), `aceprep_voice_${Date.now()}.${ext}`);
+
+  try {
+    fs.writeFileSync(tmpAudio, Buffer.from(audioBase64, 'base64'));
+  } catch (e) {
+    return { error: 'Could not write temp audio file: ' + e.message };
+  }
+
+  try {
+    // Ollama whisper uses the audio file path in the prompt field
+    const body = {
+      model,
+      prompt: tmpAudio,   // Ollama whisper reads the file path from prompt
+      stream: false,
+    };
+    const r = await ollamaRequest('/api/generate', 'POST', body);
+    if (!r.ok) return { error: r.body?.error || 'Ollama whisper error ' + r.status };
+    const text = (r.body.response || '').trim();
+    return { text };
+  } catch (e) {
+    return { error: e.message };
+  } finally {
+    try { fs.unlinkSync(tmpAudio); } catch {}
   }
 });
 

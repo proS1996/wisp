@@ -261,6 +261,7 @@
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
           <button class="preset-btn" onclick="pullModel('qwen2.5-coder:1.5b')">qwen2.5-coder:1.5b <span style="color:var(--muted)">900MB</span></button>
           <button class="preset-btn" onclick="pullModel('qwen2.5-coder:3b')">qwen2.5-coder:3b <span style="color:var(--muted)">1.9GB</span></button>
+          <button class="preset-btn" onclick="pullModel('whisper')" title="Free local voice transcription — no API key needed">🎙 whisper <span style="color:var(--muted)">~150MB</span></button>
         </div>
         <div id="pullProgress" style="display:none;margin-top:6px;">
           <div style="font-size:10px;color:var(--accent);margin-bottom:3px;" id="pullStatus">Pulling…</div>
@@ -367,6 +368,7 @@
 let screenshots      = [];
 let settings         = {};
 let ollamaCoderModels = [];
+let ollamaWhisperModel = '';   // set when Ollama whisper is available
 let zoom             = 1;
 
 const DEFAULT_MODELS = [
@@ -488,11 +490,13 @@ async function refreshOllamaStatus() {
 
   dot.style.background = '#3ecf8e';
   ollamaCoderModels = status.coderModels || [];
+  ollamaWhisperModel = (status.whisperModels || [])[0]?.name || '';
 
   if (ollamaCoderModels.length === 0) {
     text.textContent = 'Ollama running — download a model below';
   } else {
-    text.textContent = '✔ Ollama ready · ' + ollamaCoderModels.length + ' model' + (ollamaCoderModels.length > 1 ? 's' : '');
+    const whisperHint = ollamaWhisperModel ? ' · 🎙 ' + ollamaWhisperModel : ' · 🎙 no whisper';
+    text.textContent = '✔ Ollama ready · ' + ollamaCoderModels.length + ' model' + (ollamaCoderModels.length > 1 ? 's' : '') + whisperHint;
     coderRow.style.display = 'flex';
     renderCoderPills(ollamaCoderModels, settings.ollamaCoderModel);
     if (mfSec) mfSec.style.display = 'block';
@@ -983,25 +987,43 @@ async function stopVoice() {
     reader.readAsDataURL(blob);
   });
 
-  if (!settings.apiKey) {
-    // No Gemini key — just tell user we can't transcribe
-    updateVoiceStatus('⚠ No Gemini API key — voice transcription needs a key in Settings', '');
-    return;
+  const backend = getPill('backendGroup') || 'gemini';
+
+  if (backend === 'ollama') {
+    // ── Local Whisper via Ollama ──────────────────────────────────────────
+    if (!ollamaWhisperModel) {
+      updateVoiceStatus('⚠ No whisper model — run: ollama pull whisper', '');
+      // Show a persistent hint in the prompt area so user knows what to do
+      const ta = document.getElementById('customPromptInput');
+      if (!ta.value.trim()) {
+        ta.placeholder = 'Voice needs Ollama whisper model → run: ollama pull whisper';
+        setTimeout(() => { ta.placeholder = 'Paste your JS question here (Ollama mode) or add custom instructions (Gemini mode)…'; }, 6000);
+      }
+      return;
+    }
+    updateVoiceStatus('⏳ Transcribing locally with ' + ollamaWhisperModel + '…', 'active');
+    const result = await window.electronAPI.ollamaTranscribe({ audioBase64: base64, mimeType, whisperModel: ollamaWhisperModel });
+    if (result.error) { updateVoiceStatus('⚠ Whisper error: ' + result.error, ''); return; }
+    const ta = document.getElementById('customPromptInput');
+    const existing = ta.value.trim();
+    ta.value = existing ? existing + ' ' + result.text : result.text;
+    onPromptInput();
+    updateVoiceStatus('✓ Transcribed locally (free) — edit if needed, then Analyze', 'done');
+
+  } else {
+    // ── Gemini API transcription ──────────────────────────────────────────
+    if (!settings.apiKey) {
+      updateVoiceStatus('⚠ No Gemini API key — add one in Settings', '');
+      return;
+    }
+    const result = await window.electronAPI.transcribeAudio({ apiKey: settings.apiKey, audioBase64: base64, mimeType });
+    if (result.error) { updateVoiceStatus('⚠ Transcription failed: ' + result.error, ''); return; }
+    const ta = document.getElementById('customPromptInput');
+    const existing = ta.value.trim();
+    ta.value = existing ? existing + ' ' + result.text : result.text;
+    onPromptInput();
+    updateVoiceStatus('✓ Transcribed — edit if needed, then Analyze', 'done');
   }
-
-  const result = await window.electronAPI.transcribeAudio({ apiKey: settings.apiKey, audioBase64: base64, mimeType });
-
-  if (result.error) {
-    updateVoiceStatus('⚠ Transcription failed: ' + result.error, '');
-    return;
-  }
-
-  const ta       = document.getElementById('customPromptInput');
-  const existing = ta.value.trim();
-  ta.value = existing ? existing + ' ' + result.text : result.text;
-  onPromptInput();
-  updateVoiceStatus('✓ Transcribed — edit if needed, then Analyze', 'done');
-}
 
 function cleanupStream() {
   if (voiceStream) {
