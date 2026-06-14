@@ -34,7 +34,7 @@ function requestScreenPermission() {
   dialog.showMessageBox({
     type: 'info',
     title: 'Screen Recording Permission Required',
-    message: 'Interview Coder needs Screen Recording permission.',
+    message: 'AcePrep AI needs Screen Recording permission.',
     detail: 'Go to:\nSystem Preferences → Privacy & Security → Screen Recording\n→ Enable "Electron" or "Interview Coder"\n\nThen QUIT and restart the app.',
     buttons: ['Open System Preferences', 'Cancel'],
     defaultId: 0,
