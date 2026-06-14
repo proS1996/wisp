@@ -337,6 +337,30 @@ ipcMain.handle('set-opacity', (_, value) => {
   overlayWindow?.setOpacity(value / 100);
 });
 
+// ─── VOICE TRANSCRIPTION (Gemini audio) ──────────────────────────────────────
+ipcMain.handle('transcribe-audio', async (_, { apiKey, audioBase64, mimeType }) => {
+  try {
+    const model = 'gemini-1.5-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const body = {
+      contents: [{
+        parts: [
+          { inline_data: { mime_type: mimeType || 'audio/webm', data: audioBase64 } },
+          { text: 'Transcribe this audio exactly as spoken. Return only the transcribed text, nothing else. If it sounds like a coding interview question, preserve technical terms accurately.' }
+        ]
+      }],
+      generationConfig: { temperature: 0, maxOutputTokens: 512 }
+    };
+    const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await resp.json();
+    if (data.error) return { error: data.error.message };
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    return { text };
+  } catch (e) {
+    return { error: e.message };
+  }
+});
+
 ipcMain.on('close-overlay', () => { overlayWindow?.hide(); isVisible = false; });
 ipcMain.on('open-overlay', () => { overlayWindow?.showInactive(); isVisible = true; });
 ipcMain.on('quit-app', () => app.quit());
@@ -347,15 +371,39 @@ app.whenReady().then(async () => {
   createControlWindow();
   registerShortcuts();
 
-  // Trigger permission prompt on macOS after a short delay
+  // Grant microphone permission to our own windows
+  const { session } = require('electron');
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    if (permission === 'media' || permission === 'microphone' || permission === 'audioCapture') {
+      callback(true);
+    } else {
+      callback(false);
+    }
+  });
+  session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
+    if (permission === 'media' || permission === 'microphone' || permission === 'audioCapture') {
+      return true;
+    }
+    return null;
+  });
+
+  // Trigger permission prompts on macOS
   if (process.platform === 'darwin') {
     setTimeout(() => {
-      const status = systemPreferences.getMediaAccessStatus('screen');
-      console.log('Screen recording permission:', status);
-      if (status !== 'granted') {
-        // Just calling getSources triggers the OS permission dialog
+      // Screen recording
+      const screenStatus = systemPreferences.getMediaAccessStatus('screen');
+      console.log('Screen recording permission:', screenStatus);
+      if (screenStatus !== 'granted') {
         desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
-          .then(() => console.log('Permission prompt triggered'))
+          .then(() => console.log('Screen permission prompt triggered'))
+          .catch(() => {});
+      }
+      // Microphone
+      const micStatus = systemPreferences.getMediaAccessStatus('microphone');
+      console.log('Microphone permission:', micStatus);
+      if (micStatus !== 'granted') {
+        systemPreferences.askForMediaAccess('microphone')
+          .then(granted => console.log('Microphone access granted:', granted))
           .catch(() => {});
       }
     }, 1500);

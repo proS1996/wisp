@@ -900,104 +900,120 @@ function showZoomToast(z) {
   zoomTimer = setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(-50%) scale(0.8)'; }, 1000);
 }
 
-// ── VOICE INPUT ───────────────────────────────────────────────────────────────
-let recognition      = null;
+// ── VOICE INPUT (getUserMedia + Gemini transcription) ─────────────────────────
+let mediaRecorder    = null;
+let audioChunks      = [];
 let isListening      = false;
-let voiceTranscript  = '';
+let voiceStream      = null;
 
-function initSpeechRecognition() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return null;
-
-  const r = new SR();
-  r.continuous      = true;   // keep listening until manually stopped
-  r.interimResults  = true;   // show live results
-  r.lang            = 'en-US';
-  r.maxAlternatives = 1;
-
-  r.onstart = () => {
-    isListening = true;
-    voiceTranscript = document.getElementById('customPromptInput').value;
-    updateVoiceUI(true, '🔴 Listening… speak your question');
-  };
-
-  r.onresult = (e) => {
-    let interim = '';
-    let final   = '';
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const t = e.results[i][0].transcript;
-      if (e.results[i].isFinal) final += t;
-      else interim += t;
-    }
-    if (final) voiceTranscript += (voiceTranscript && !voiceTranscript.endsWith(' ') ? ' ' : '') + final.trim();
-    const ta = document.getElementById('customPromptInput');
-    ta.value = voiceTranscript + (interim ? ' ' + interim : '');
-    onPromptInput();
-    updateVoiceStatus('🔴 ' + (interim ? interim.slice(-60) + '…' : 'Listening…'), 'active');
-  };
-
-  r.onerror = (e) => {
-    if (e.error === 'not-allowed') {
-      updateVoiceUI(false, '⚠ Microphone access denied');
-    } else if (e.error === 'no-speech') {
-      updateVoiceStatus('No speech detected — try again', 'done');
-    } else {
-      updateVoiceUI(false, '⚠ Error: ' + e.error);
-    }
-  };
-
-  r.onend = () => {
-    if (isListening) {
-      // Restarted mid-session (browser auto-stops after silence); keep going
-      try { r.start(); return; } catch {}
-    }
-    isListening = false;
-    const ta = document.getElementById('customPromptInput');
-    ta.value = voiceTranscript;
-    onPromptInput();
-    updateVoiceUI(false, voiceTranscript.trim() ? '✓ Voice captured — edit if needed' : '');
-  };
-
-  return r;
-}
+function initSpeechRecognition() { return null; } // unused, kept for safety
 
 function toggleVoice() {
-  if (!isListening) {
-    startVoice();
-  } else {
-    stopVoice();
-  }
+  if (!isListening) startVoice();
+  else              stopVoice();
 }
 
-function startVoice() {
-  if (!recognition) recognition = initSpeechRecognition();
-  if (!recognition) {
-    updateVoiceStatus('⚠ Speech recognition not supported in this browser', 'active');
-    return;
-  }
+async function startVoice() {
   // Ensure Custom Prompt panel is open
   const body = document.getElementById('promptBody');
   if (!body.classList.contains('show')) {
     body.classList.add('show');
     document.getElementById('promptChevron').classList.add('open');
   }
-  voiceTranscript = document.getElementById('customPromptInput').value;
-  try { recognition.start(); } catch (e) { /* already running */ }
+
+  updateVoiceUI(true, '🔴 Requesting microphone…');
+
+  try {
+    voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  } catch (err) {
+    updateVoiceUI(false, '⚠ Mic denied: ' + (err.name === 'NotAllowedError' ? 'allow mic in System Preferences' : err.message));
+    return;
+  }
+
+  audioChunks = [];
+
+  // Prefer webm/opus; fall back to whatever is supported
+  const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg', ''].find(t => !t || MediaRecorder.isTypeSupported(t)) || '';
+  mediaRecorder = new MediaRecorder(voiceStream, mimeType ? { mimeType } : {});
+
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) audioChunks.push(e.data);
+  };
+
+  mediaRecorder.onerror = (e) => {
+    updateVoiceUI(false, '⚠ Recording error: ' + e.error?.message);
+    cleanupStream();
+  };
+
+  mediaRecorder.start(250); // collect chunks every 250ms
+  isListening = true;
+  updateVoiceUI(true, '🔴 Recording… click 🎙 or ⌘⇧V to stop & transcribe');
 }
 
-function stopVoice() {
+async function stopVoice() {
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+    isListening = false;
+    updateVoiceUI(false, '');
+    return;
+  }
+
+  updateVoiceUI(false, '⏳ Transcribing with Gemini…');
   isListening = false;
-  if (recognition) try { recognition.stop(); } catch {}
-  updateVoiceUI(false, voiceTranscript.trim() ? '✓ Done — edit or hit Analyze' : '');
+
+  await new Promise(resolve => {
+    mediaRecorder.onstop = resolve;
+    mediaRecorder.stop();
+  });
+
+  cleanupStream();
+
+  if (!audioChunks.length) {
+    updateVoiceStatus('No audio recorded — try again', '');
+    return;
+  }
+
+  const mimeType = mediaRecorder.mimeType || 'audio/webm';
+  const blob = new Blob(audioChunks, { type: mimeType });
+
+  // Convert blob to base64
+  const base64 = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+
+  if (!settings.apiKey) {
+    // No Gemini key — just tell user we can't transcribe
+    updateVoiceStatus('⚠ No Gemini API key — voice transcription needs a key in Settings', '');
+    return;
+  }
+
+  const result = await window.electronAPI.transcribeAudio({ apiKey: settings.apiKey, audioBase64: base64, mimeType });
+
+  if (result.error) {
+    updateVoiceStatus('⚠ Transcription failed: ' + result.error, '');
+    return;
+  }
+
+  const ta       = document.getElementById('customPromptInput');
+  const existing = ta.value.trim();
+  ta.value = existing ? existing + ' ' + result.text : result.text;
+  onPromptInput();
+  updateVoiceStatus('✓ Transcribed — edit if needed, then Analyze', 'done');
+}
+
+function cleanupStream() {
+  if (voiceStream) {
+    voiceStream.getTracks().forEach(t => t.stop());
+    voiceStream = null;
+  }
 }
 
 function updateVoiceUI(listening, statusText) {
   const btn = document.getElementById('voiceBtn');
-  if (listening) {
-    btn.classList.add('listening');
-  } else {
-    btn.classList.remove('listening');
-  }
+  if (listening) btn.classList.add('listening');
+  else           btn.classList.remove('listening');
   updateVoiceStatus(statusText, listening ? 'active' : (statusText.startsWith('✓') ? 'done' : ''));
 }
 
@@ -1009,9 +1025,9 @@ function updateVoiceStatus(text, cls) {
 
 // Stop voice when analyzing or resetting
 const _origAnalyze = analyze;
-analyze = async function() { if (isListening) stopVoice(); await _origAnalyze(); };
+analyze = async function() { if (isListening) await stopVoice(); await _origAnalyze(); };
 const _origResetAll = resetAll;
-resetAll = function() { if (isListening) stopVoice(); _origResetAll(); updateVoiceStatus('', ''); };
+resetAll = function() { if (isListening) { isListening = false; if (mediaRecorder) try { mediaRecorder.stop(); } catch {} cleanupStream(); } _origResetAll(); updateVoiceStatus('', ''); };
 
 // ── EVENTS ────────────────────────────────────────────────────────────────────
 window.electronAPI.onScreenshotCaptured(b64 => { addShot(b64); });
