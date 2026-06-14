@@ -431,13 +431,16 @@ ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
 ipcMain.handle('ollama-pipeline', async (event, { visionModel, coderModel, imageBase64, extractPrompt, solvePrompt }) => {
   try {
     overlayWindow?.webContents.send('ollama-pipeline-step', { step: 1, label: 'Reading screenshot with ' + visionModel.split(':')[0] + '...' });
+    console.log('[pipeline] calling vision model:', visionModel, 'prompt:', extractPrompt.substring(0, 80));
     const extractRes = await ollamaRequest('/api/generate', 'POST', {
       model: visionModel, prompt: extractPrompt, images: [imageBase64], stream: false,
-      options: { temperature: 0.1, num_predict: 1024 }
+      options: { temperature: 0.1, num_predict: 2048 }
     });
-    if (!extractRes.ok) return { error: extractRes.body?.error || 'Vision model error' };
-    const extractedText = extractRes.body.response || '';
-    if (!extractedText.trim()) return { error: 'Vision model returned empty. Try a clearer screenshot.' };
+    console.log('[pipeline] vision response ok:', extractRes.ok, 'text length:', extractRes.body?.response?.length);
+    if (!extractRes.ok) return { error: extractRes.body?.error || 'Vision model error: ' + extractRes.status };
+    const extractedText = (extractRes.body.response || '').trim();
+    console.log('[pipeline] extracted text preview:', extractedText.substring(0, 200));
+    if (!extractedText) return { error: 'Vision model returned empty. The screenshot may be too small or blurry — try capturing again.' };
 
     overlayWindow?.webContents.send('ollama-pipeline-step', { step: 2, label: 'Solving with ' + coderModel.split(':')[0] + '...' });
     const fullPrompt = solvePrompt + '\n\n---\nProblem extracted from screenshot:\n' + extractedText;

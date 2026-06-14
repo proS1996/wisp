@@ -956,10 +956,12 @@ async function analyzeWithOllama(lang, mode, customPrompt) {
 
   window.electronAPI.onOllamaPipelineStep(d => showOllamaStep(d.step, d.label));
 
-  const extractPrompt = 'Extract ALL text and code from this screenshot exactly as shown. ' +
-    'Preserve every character: semicolons, colons, dots, arrow functions =>, backticks, ' +
-    'template literals, parentheses, brackets, indentation and spacing. ' +
-    'Output only the raw extracted content, nothing else.';
+  // moondream works best with short direct questions
+  const visionName = visionModel.toLowerCase();
+  const extractPrompt = visionName.includes('moondream')
+    ? 'What text and code is shown in this image? Include everything exactly as written.'
+    : 'Extract all text and code from this screenshot exactly. Preserve every character, ' +
+      'semicolons, arrow functions =>, backticks, indentation. Output only the raw content.';
 
   const solvePrompt = buildPrompt(lang, mode, 1);
 
