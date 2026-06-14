@@ -194,6 +194,63 @@
   .shortcut-hint { font-size:10px; color:var(--muted); text-align:center; padding-top:4px; }
   .shortcut-hint kbd { background:var(--surface2); border:1px solid var(--border2); border-radius:3px; padding:1px 5px; font-size:9px; font-family:var(--mono); color:var(--text); }
 
+  /* ── CUSTOM PROMPT ───────────────────────────────────────── */
+  .prompt-toggle {
+    display:flex; align-items:center; justify-content:space-between;
+    cursor:pointer; -webkit-app-region:no-drag;
+    padding:5px 0;
+  }
+  .prompt-toggle-left { display:flex; align-items:center; gap:6px; }
+  .prompt-toggle-label { font-size:9px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .prompt-active-badge {
+    font-size:8px; font-weight:700; padding:1px 6px;
+    background:rgba(124,111,247,.2); border:1px solid rgba(124,111,247,.4);
+    border-radius:20px; color:var(--accent); display:none;
+  }
+  .prompt-active-badge.show { display:inline-block; }
+  .prompt-chevron { font-size:9px; color:var(--muted); transition:transform .2s; }
+  .prompt-chevron.open { transform:rotate(180deg); }
+
+  .prompt-body {
+    display:none; flex-direction:column; gap:6px;
+    -webkit-app-region:no-drag;
+  }
+  .prompt-body.show { display:flex; }
+
+  .prompt-presets { display:flex; gap:4px; flex-wrap:wrap; }
+  .preset-btn {
+    font-size:9px; font-weight:600; padding:3px 8px;
+    border-radius:20px; border:1px solid var(--border2);
+    background:var(--surface2); color:var(--muted);
+    cursor:pointer; transition:all .15s; -webkit-app-region:no-drag;
+    font-family:-apple-system,sans-serif; white-space:nowrap;
+  }
+  .preset-btn:hover { color:var(--text); border-color:rgba(255,255,255,.25); }
+  .preset-btn.active { background:rgba(124,111,247,.18); border-color:var(--accent); color:var(--accent); }
+
+  .prompt-textarea {
+    width:100%; min-height:64px; max-height:120px;
+    background:var(--surface2); border:1px solid var(--border2);
+    border-radius:7px; padding:8px 10px;
+    color:var(--text); font-size:11px;
+    font-family:-apple-system,sans-serif;
+    line-height:1.5; outline:none; resize:vertical;
+    -webkit-app-region:no-drag;
+    -webkit-user-select:text; user-select:text;
+    transition:border-color .15s;
+  }
+  .prompt-textarea:focus { border-color:var(--accent); }
+  .prompt-textarea::placeholder { color:var(--muted); }
+  .prompt-footer { display:flex; align-items:center; justify-content:space-between; }
+  .prompt-clear {
+    font-size:9px; color:var(--muted); background:none; border:none;
+    cursor:pointer; padding:2px 4px; border-radius:4px;
+    transition:color .15s; -webkit-app-region:no-drag;
+    font-family:-apple-system,sans-serif;
+  }
+  .prompt-clear:hover { color:var(--danger); }
+  .prompt-chars { font-size:9px; color:var(--muted); font-family:var(--mono); }
+
   ::-webkit-scrollbar { width:4px; }
   ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); border-radius:10px; }
 </style>
@@ -249,6 +306,33 @@
       <div class="pill-group" id="modeGroup">
         <button class="pill active" data-val="full"  onclick="setPill('modeGroup',this)">Full Solution</button>
         <button class="pill"        data-val="hints" onclick="setPill('modeGroup',this)">Hints Only</button>
+      </div>
+    </div>
+
+    <!-- CUSTOM PROMPT -->
+    <div style="-webkit-app-region:no-drag;">
+      <div class="prompt-toggle" onclick="togglePromptPanel()">
+        <div class="prompt-toggle-left">
+          <span class="prompt-toggle-label">Custom Prompt</span>
+          <span class="prompt-active-badge" id="promptBadge">ACTIVE</span>
+        </div>
+        <span class="prompt-chevron" id="promptChevron">▾</span>
+      </div>
+      <div class="prompt-body" id="promptBody">
+        <div class="prompt-presets" id="presetGroup">
+          <button class="preset-btn" data-prompt="" onclick="applyPreset(this, '')">Default</button>
+          <button class="preset-btn" data-prompt="one-liner" onclick="applyPreset(this, 'one-liner')">One-liner</button>
+          <button class="preset-btn" data-prompt="direct-solution" onclick="applyPreset(this, 'direct-solution')">Direct Solution</button>
+          <button class="preset-btn" data-prompt="explain-only" onclick="applyPreset(this, 'explain-only')">Explain Only</button>
+        </div>
+        <textarea class="prompt-textarea" id="customPromptInput"
+          placeholder="Type your custom instruction… e.g. 'Give me just the code, no explanation' or 'Explain like I'm a beginner'"
+          oninput="onPromptInput()"
+        ></textarea>
+        <div class="prompt-footer">
+          <button class="prompt-clear" onclick="clearPrompt()">✕ Clear</button>
+          <span class="prompt-chars" id="promptChars">0 chars</span>
+        </div>
       </div>
     </div>
 
@@ -325,6 +409,13 @@ async function init() {
   if (settings.language) activatePill('langGroup',    settings.language);
   if (settings.mode)     activatePill('modeGroup',    settings.mode);
   if (settings.opacity)  activatePill('opacityGroup', String(settings.opacity));
+
+  // Restore custom prompt
+  if (settings.customPrompt) {
+    const ta = document.getElementById('customPromptInput');
+    ta.value = settings.customPrompt;
+    onPromptInput();
+  }
 
   // Restore saved zoom
   if (settings.zoom) {
@@ -460,8 +551,9 @@ async function analyze() {
   const model = getPill('modelGroup') || 'gemini-2.0-flash';
   const lang  = getPill('langGroup')  || 'Python';
   const mode  = getPill('modeGroup')  || 'full';
+  const customPrompt = document.getElementById('customPromptInput')?.value || '';
 
-  window.electronAPI.saveSettings({ model, language: lang, mode });
+  window.electronAPI.saveSettings({ model, language: lang, mode, customPrompt });
 
   showThinking(model, screenshots.length);
   document.getElementById('analyzeBtn').disabled = true;
@@ -498,6 +590,13 @@ async function analyze() {
 
 function buildPrompt(lang, mode, count) {
   const pre = count > 1 ? `I'm sending ${count} screenshots showing the full problem. Read all as one question.\n\n` : '';
+
+  // Check for custom prompt
+  const customText = document.getElementById('customPromptInput')?.value.trim();
+  if (customText) {
+    return `${pre}${customText}\n\nUse ${lang} for any code.`;
+  }
+
   if (mode === 'hints') return `${pre}Coding interview problem. Give:
 1. PATTERN: Core algorithm (1 sentence)
 2. HINTS: 3 progressive hints without full solution
@@ -510,6 +609,54 @@ Use ${lang}. Be concise.`;
 4. COMPLEXITY: Time and space
 5. EDGE CASES: 2-3 key cases
 Be concise. Production-quality code.`;
+}
+
+// ── CUSTOM PROMPT PANEL ───────────────────────────────────────────────────────
+const PRESET_PROMPTS = {
+  '': '',
+  'one-liner': 'Give me a one-line answer: just the core idea or solution in a single sentence. No explanation.',
+  'direct-solution': 'Give me only the complete working code solution. No explanation, no complexity analysis, no edge cases — just clean, runnable code.',
+  'explain-only': 'Explain this problem and its approach in simple plain English. No code. Focus on the intuition and logic only.',
+};
+
+function togglePromptPanel() {
+  const body = document.getElementById('promptBody');
+  const chevron = document.getElementById('promptChevron');
+  const isOpen = body.classList.contains('show');
+  body.classList.toggle('show', !isOpen);
+  chevron.classList.toggle('open', !isOpen);
+}
+
+function applyPreset(btn, key) {
+  document.querySelectorAll('#presetGroup .preset-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const ta = document.getElementById('customPromptInput');
+  ta.value = PRESET_PROMPTS[key] || '';
+  onPromptInput();
+}
+
+function onPromptInput() {
+  const ta = document.getElementById('customPromptInput');
+  const val = ta.value.trim();
+  const len = ta.value.length;
+  document.getElementById('promptChars').textContent = `${len} chars`;
+  document.getElementById('promptBadge').classList.toggle('show', val.length > 0);
+
+  // If user manually edited, deactivate presets unless it matches one
+  const matchedKey = Object.keys(PRESET_PROMPTS).find(k => PRESET_PROMPTS[k] === val);
+  document.querySelectorAll('#presetGroup .preset-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.prompt === (matchedKey ?? '__none__'));
+  });
+}
+
+function clearPrompt() {
+  const ta = document.getElementById('customPromptInput');
+  ta.value = '';
+  onPromptInput();
+  document.querySelectorAll('#presetGroup .preset-btn').forEach(b => b.classList.remove('active'));
+  // Re-activate Default
+  const defBtn = document.querySelector('#presetGroup .preset-btn[data-prompt=""]');
+  if (defBtn) defBtn.classList.add('active');
 }
 
 // ── RENDER ────────────────────────────────────────────────────────────────────
