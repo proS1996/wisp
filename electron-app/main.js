@@ -286,7 +286,8 @@ ipcMain.handle('get-settings', async () => {
     mode: s.get('mode', 'full'),
     opacity: s.get('opacity', 95),
     backend: s.get('backend', 'gemini'),
-    ollamaModel: s.get('ollamaModel', ''),
+    ollamaVisionModel: s.get('ollamaVisionModel', ''),
+    ollamaCoderModel: s.get('ollamaCoderModel', ''),
   };
 });
 
@@ -387,13 +388,13 @@ function ollamaRequest(path, method, body) {
 ipcMain.handle('ollama-status', async () => {
   try {
     const r = await ollamaRequest('/api/tags', 'GET');
-    if (!r.ok) return { running: false, models: [] };
-    const models = (r.body.models || []).filter(m =>
-      /llava|llama3\.2-vision|bakllava|moondream|minicpm|gemma3|granite3/i.test(m.name)
-    );
-    return { running: true, models: models.map(m => ({ name: m.name, size: m.size })) };
+    if (!r.ok) return { running: false, visionModels: [], coderModels: [] };
+    const all = (r.body.models || []).map(m => ({ name: m.name, size: m.size }));
+    const visionModels = all.filter(m => /llava|llama3\.2-vision|bakllava|moondream|minicpm-v/i.test(m.name));
+    const coderModels  = all.filter(m => /qwen|coder|codellama|deepseek-coder|starcoder|js-interviewer/i.test(m.name));
+    return { running: true, visionModels, coderModels, all };
   } catch {
-    return { running: false, models: [] };
+    return { running: false, visionModels: [], coderModels: [], all: [] };
   }
 });
 
@@ -409,6 +410,63 @@ ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
     return { error: e.message };
   }
 });
+
+ipcMain.handle('ollama-pipeline', async (event, { visionModel, coderModel, imageBase64, extractPrompt, solvePrompt }) => {
+  try {
+    overlayWindow?.webContents.send('ollama-pipeline-step', { step: 1, label: 'Reading screenshot with ' + visionModel.split(':')[0] + '...' });
+    const extractRes = await ollamaRequest('/api/generate', 'POST', {
+      model: visionModel, prompt: extractPrompt, images: [imageBase64], stream: false,
+      options: { temperature: 0.1, num_predict: 1024 }
+    });
+    if (!extractRes.ok) return { error: extractRes.body?.error || 'Vision model error' };
+    const extractedText = extractRes.body.response || '';
+    if (!extractedText.trim()) return { error: 'Vision model returned empty. Try a clearer screenshot.' };
+
+    overlayWindow?.webContents.send('ollama-pipeline-step', { step: 2, label: 'Solving with ' + coderModel.split(':')[0] + '...' });
+    const fullPrompt = solvePrompt + '\n\n---\nProblem extracted from screenshot:\n' + extractedText;
+    const solveRes = await ollamaRequest('/api/generate', 'POST', {
+      model: coderModel, prompt: fullPrompt, stream: false,
+      options: { temperature: 0.2, num_predict: 2048 }
+    });
+    if (!solveRes.ok) return { error: solveRes.body?.error || 'Coder model error' };
+    return { text: solveRes.body.response || '', extracted: extractedText };
+  } catch (e) {
+    return { error: e.message };
+  }
+});
+
+ipcMain.handle('ollama-create-modelfile', async (_, { baseModel }) => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const { execSync } = require('child_process');
+  const modelfilePath = path.join(os.tmpdir(), 'Modelfile-js-interviewer');
+  const modelfileContent = [
+    'FROM ' + baseModel,
+    '',
+    'SYSTEM """',
+    'You are a JavaScript interview expert. Only answer JS interview questions.',
+    'Always write clean ES6+ JavaScript. Preserve semicolons, arrow functions =>,',
+    'backticks, template literals, and indentation exactly. Never use Python.',
+    'For coding problems: give APPROACH then JS code then time/space complexity.',
+    'For concept questions: 1-2 sentence definition then a minimal code example.',
+    'Always flag edge cases: null, undefined, NaN, type coercion, hoisting, closures.',
+    '"""',
+    '',
+    'PARAMETER temperature 0.2',
+    'PARAMETER num_predict 2048',
+    'PARAMETER top_p 0.9',
+  ].join('\n');
+  fs.writeFileSync(modelfilePath, modelfileContent);
+  try {
+    execSync('ollama create js-interviewer -f "' + modelfilePath + '"', { timeout: 60000 });
+    try { fs.unlinkSync(modelfilePath); } catch {}
+    return { success: true };
+  } catch (e) {
+    return { error: e.stderr ? e.stderr.toString() : e.message };
+  }
+});
+
 
 ipcMain.handle('ollama-pull', async (event, model) => {
   const http = require('http');

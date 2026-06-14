@@ -301,27 +301,52 @@
 
     <!-- OLLAMA SECTION -->
     <div id="ollamaSection" style="display:none;">
+
+      <!-- Status -->
       <div style="background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;margin-bottom:6px;">
         <div style="display:flex;align-items:center;gap:7px;">
-          <span id="ollamaDot" style="width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;"></span>
+          <span id="ollamaDot" style="width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:background .3s;"></span>
           <span id="ollamaStatusText" style="font-size:10px;color:var(--muted);flex:1;">Checking Ollama…</span>
-          <button class="change-btn" onclick="refreshOllamaStatus()">&#8635; Check</button>
+          <button class="change-btn" onclick="refreshOllamaStatus()">↻ Check</button>
         </div>
-        <div id="ollamaNotRunning" style="display:none;margin-top:8px;font-size:9px;color:var(--muted);line-height:1.7;">
-          Ollama not running. Install from <strong style="color:var(--accent)">ollama.com</strong> then:<br>
-          <code style="background:var(--surface3);padding:2px 6px;border-radius:4px;font-family:var(--mono)">ollama serve</code>
+        <div id="ollamaNotRunning" style="display:none;margin-top:8px;font-size:9px;color:var(--muted);line-height:1.8;">
+          Ollama not running. Install from <strong style="color:var(--accent)">ollama.com</strong> then run in Terminal:<br>
+          <code style="background:var(--surface3);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:9px;">ollama serve</code>
         </div>
       </div>
-      <div class="setting-row" id="ollamaModelRow" style="display:none;">
-        <span class="setting-label">Model</span>
-        <div class="pill-group" id="ollamaModelGroup"></div>
+
+      <!-- Vision model selector -->
+      <div class="setting-row" id="ollamaVisionRow" style="display:none;">
+        <span class="setting-label" style="font-size:8px;width:42px;">Vision</span>
+        <div class="pill-group" id="ollamaVisionGroup"></div>
       </div>
-      <div id="ollamaPullSection" style="display:none;">
-        <div style="font-size:9px;color:var(--muted);margin-bottom:5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;">Download vision model</div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
-          <button class="preset-btn" onclick="pullModel('llama3.2-vision')">llama3.2-vision <span style="color:var(--muted)">(5GB)</span></button>
-          <button class="preset-btn" onclick="pullModel('moondream')">moondream <span style="color:var(--muted)">(1GB)</span></button>
-          <button class="preset-btn" onclick="pullModel('llava')">llava <span style="color:var(--muted)">(4GB)</span></button>
+
+      <!-- Coder model selector -->
+      <div class="setting-row" id="ollamaCoderRow" style="display:none;">
+        <span class="setting-label" style="font-size:8px;width:42px;">Coder</span>
+        <div class="pill-group" id="ollamaCoderGroup"></div>
+      </div>
+
+      <!-- JS Interviewer modelfile -->
+      <div id="ollamaModelfileSection" style="display:none;background:rgba(93,211,176,0.07);border:1px solid rgba(93,211,176,0.2);border-radius:8px;padding:8px 10px;margin-top:4px;">
+        <div style="font-size:9px;font-weight:700;color:var(--accent2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">⚡ JS Interviewer Mode</div>
+        <div style="font-size:9px;color:var(--muted);line-height:1.6;margin-bottom:6px;">Bakes a JS-only expert system prompt permanently into your coder model.</div>
+        <button class="save-btn" style="font-size:10px;padding:5px 10px;width:100%;" id="createModelfileBtn" onclick="createJsInterviewer()">⚡ Create js-interviewer model</button>
+        <div id="modelfileStatus" style="display:none;font-size:9px;margin-top:5px;"></div>
+      </div>
+
+      <!-- Download models -->
+      <div id="ollamaPullSection" style="margin-top:6px;">
+        <div style="font-size:9px;color:var(--muted);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;">Download models</div>
+        <div style="font-size:9px;color:var(--muted);margin-bottom:3px;">Vision (reads screenshots)</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
+          <button class="preset-btn" onclick="pullModel('moondream')">moondream <span style="color:var(--muted)">1GB</span></button>
+          <button class="preset-btn" onclick="pullModel('llava')">llava <span style="color:var(--muted)">4GB</span></button>
+        </div>
+        <div style="font-size:9px;color:var(--muted);margin-bottom:3px;">Coder (solves JS)</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
+          <button class="preset-btn" onclick="pullModel('qwen2.5-coder:1.5b')">qwen2.5-coder:1.5b <span style="color:var(--muted)">900MB</span></button>
+          <button class="preset-btn" onclick="pullModel('qwen2.5-coder:3b')">qwen2.5-coder:3b <span style="color:var(--muted)">1.9GB</span></button>
         </div>
         <div id="pullProgress" style="display:none;">
           <div style="font-size:10px;color:var(--accent);margin-bottom:3px;" id="pullStatus">Pulling…</div>
@@ -330,6 +355,7 @@
           </div>
         </div>
       </div>
+
     </div>
 
     <!-- LANGUAGE -->
@@ -470,6 +496,10 @@ async function init() {
   if (settings.opacity)  activatePill('opacityGroup', String(settings.opacity));
 
   // Restore custom prompt
+  // Restore Ollama model selections into state
+  if (settings.ollamaVisionModel) settings.ollamaVisionModel = settings.ollamaVisionModel;
+  if (settings.ollamaCoderModel)  settings.ollamaCoderModel  = settings.ollamaCoderModel;
+
   if (settings.customPrompt) {
     const ta = document.getElementById('customPromptInput');
     ta.value = settings.customPrompt;
@@ -510,19 +540,23 @@ function setBackend(val, btn) {
 }
 
 // ── OLLAMA ────────────────────────────────────────────────────────────────────
-let ollamaModels = [];
+let ollamaVisionModels = [];
+let ollamaCoderModels  = [];
 
 async function refreshOllamaStatus() {
-  const dot  = document.getElementById('ollamaDot');
-  const text = document.getElementById('ollamaStatusText');
-  const notRunning = document.getElementById('ollamaNotRunning');
-  const modelRow   = document.getElementById('ollamaModelRow');
-  const pullSection = document.getElementById('ollamaPullSection');
+  const dot         = document.getElementById('ollamaDot');
+  const text        = document.getElementById('ollamaStatusText');
+  const notRunning  = document.getElementById('ollamaNotRunning');
+  const visionRow   = document.getElementById('ollamaVisionRow');
+  const coderRow    = document.getElementById('ollamaCoderRow');
+  const modelfileSection = document.getElementById('ollamaModelfileSection');
 
   dot.style.background = 'var(--muted)';
   text.textContent = 'Checking Ollama…';
   notRunning.style.display = 'none';
-  modelRow.style.display = 'none';
+  visionRow.style.display = 'none';
+  coderRow.style.display = 'none';
+  if (modelfileSection) modelfileSection.style.display = 'none';
 
   const status = await window.electronAPI.ollamaStatus();
 
@@ -530,40 +564,74 @@ async function refreshOllamaStatus() {
     dot.style.background = 'var(--danger)';
     text.textContent = 'Ollama not running';
     notRunning.style.display = 'block';
-    pullSection.style.display = 'none';
     return;
   }
 
   dot.style.background = 'var(--accent2)';
-  ollamaModels = status.models;
+  ollamaVisionModels = status.visionModels || [];
+  ollamaCoderModels  = status.coderModels  || [];
 
-  if (ollamaModels.length === 0) {
-    text.textContent = 'Ollama running — no vision model found';
-    pullSection.style.display = 'block';
-    modelRow.style.display = 'none';
+  const total = ollamaVisionModels.length + ollamaCoderModels.length;
+  if (total === 0) {
+    text.textContent = 'Ollama running — download models below';
   } else {
-    text.textContent = `Ollama running · ${ollamaModels.length} model${ollamaModels.length > 1 ? 's' : ''} ready`;
-    pullSection.style.display = 'block';
-    modelRow.style.display = 'flex';
-    renderOllamaModelPills(ollamaModels, settings.ollamaModel);
+    text.textContent = 'Ollama ready · ' + ollamaVisionModels.length + ' vision, ' + ollamaCoderModels.length + ' coder';
+  }
+
+  if (ollamaVisionModels.length > 0) {
+    visionRow.style.display = 'flex';
+    renderModelPillGroup('ollamaVisionGroup', ollamaVisionModels, settings.ollamaVisionModel, 'ollamaVisionModel');
+  }
+  if (ollamaCoderModels.length > 0) {
+    coderRow.style.display = 'flex';
+    renderModelPillGroup('ollamaCoderGroup', ollamaCoderModels, settings.ollamaCoderModel, 'ollamaCoderModel');
+    if (modelfileSection) modelfileSection.style.display = 'block';
   }
 }
 
-function renderOllamaModelPills(models, savedModel) {
-  const group = document.getElementById('ollamaModelGroup');
+function renderModelPillGroup(groupId, models, savedName, settingKey) {
+  const group = document.getElementById(groupId);
   group.innerHTML = '';
-  const defaultName = models.find(m => m.name === savedModel)?.name || models[0]?.name;
+  const defaultName = models.find(m => m.name === savedName)?.name || models[0]?.name;
   models.forEach(m => {
     const btn = document.createElement('button');
-    const shortName = m.name.split(':')[0];
-    const sizeMb = m.size ? Math.round(m.size / 1024 / 1024 / 1024 * 10) / 10 + 'GB' : '';
+    const short = m.name.split(':')[0];
+    const size  = m.size ? (Math.round(m.size / 1024 / 1024 / 100) / 10).toFixed(1) + 'GB' : '';
     btn.className = 'pill' + (m.name === defaultName ? ' active' : '');
     btn.dataset.val = m.name;
     btn.title = m.name;
-    btn.textContent = shortName + (sizeMb ? ' · ' + sizeMb : '');
-    btn.onclick = () => { setPill('ollamaModelGroup', btn); window.electronAPI.saveSettings({ ollamaModel: m.name }); };
+    btn.textContent = short + (size ? ' ' + size : '');
+    btn.onclick = () => {
+      setPill(groupId, btn);
+      const s = {};
+      s[settingKey] = m.name;
+      window.electronAPI.saveSettings(s);
+    };
     group.appendChild(btn);
   });
+}
+
+async function createJsInterviewer() {
+  const coderModel = getPill('ollamaCoderGroup') || (ollamaCoderModels[0]?.name);
+  if (!coderModel) { alert('No coder model selected.'); return; }
+  const btn = document.getElementById('createModelfileBtn');
+  const statusEl = document.getElementById('modelfileStatus');
+  btn.disabled = true;
+  btn.textContent = 'Creating…';
+  statusEl.style.display = 'block';
+  statusEl.style.color = 'var(--muted)';
+  statusEl.textContent = 'Building js-interviewer from ' + coderModel + '… (up to 60s)';
+  const result = await window.electronAPI.ollamaCreateModelfile({ baseModel: coderModel });
+  btn.disabled = false;
+  btn.textContent = '⚡ Create js-interviewer model';
+  if (result.success) {
+    statusEl.style.color = 'var(--accent2)';
+    statusEl.textContent = '✓ js-interviewer created! Refreshing…';
+    setTimeout(() => refreshOllamaStatus(), 1000);
+  } else {
+    statusEl.style.color = 'var(--danger)';
+    statusEl.textContent = 'Error: ' + result.error;
+  }
 }
 
 async function pullModel(name) {
@@ -838,47 +906,76 @@ function showRateLimitFinal(model) {
   document.getElementById('analyzeBtn').disabled = false;
 }
 
-// ── OLLAMA ANALYZE ────────────────────────────────────────────────────────────
+// ── OLLAMA ANALYZE (two-model pipeline) ──────────────────────────────────────
 async function analyzeWithOllama(lang, mode, customPrompt) {
-  const model = getPill('ollamaModelGroup') || (ollamaModels[0]?.name);
-  if (!model) {
-    showError('No Ollama vision model found. Download one using the buttons above.');
+  const visionModel = getPill('ollamaVisionGroup') || ollamaVisionModels[0]?.name;
+  const coderModel  = getPill('ollamaCoderGroup')  || ollamaCoderModels[0]?.name;
+
+  if (!visionModel) {
+    showError('No vision model found. Download moondream or llava from the Ollama section.');
+    return;
+  }
+  if (!coderModel) {
+    showError('No coder model found. Download qwen2.5-coder:1.5b from the Ollama section.');
     return;
   }
 
   document.getElementById('analyzeBtn').disabled = true;
-  document.getElementById('resultArea').innerHTML = `
-    <div class="thinking">
-      <div class="dots"><span></span><span></span><span></span></div>
-      Running locally with ${model.split(':')[0]}… (no limits, no internet)
-    </div>`;
+  showOllamaStep(1, visionModel);
 
-  const prompt = buildPrompt(lang, mode, screenshots.length);
+  window.electronAPI.onOllamaPipelineStep(d => showOllamaStep(d.step, d.label));
 
-  // For multiple screenshots, analyze each and combine
+  const extractPrompt = 'Extract ALL text and code from this screenshot exactly as shown. ' +
+    'Preserve every character: semicolons, colons, dots, arrow functions =>, backticks, ' +
+    'template literals, parentheses, brackets, indentation and spacing. ' +
+    'Output only the raw extracted content, nothing else.';
+
+  const solvePrompt = buildPrompt(lang, mode, 1);
+
   try {
-    let combinedText = '';
+    // Handle multiple screenshots — extract all, then solve combined
+    let allExtracted = '';
     for (let i = 0; i < screenshots.length; i++) {
-      const result = await window.electronAPI.ollamaAnalyze({
-        model,
+      if (screenshots.length > 1) showOllamaStep(1, 'Reading screenshot ' + (i+1) + ' of ' + screenshots.length + '...');
+      const result = await window.electronAPI.ollamaPipeline({
+        visionModel,
+        coderModel,
         imageBase64: screenshots[i],
-        prompt: screenshots.length > 1
-          ? (i === 0 ? 'This is part 1 of a multi-part question. Describe what you see briefly.' : prompt)
-          : prompt
+        extractPrompt,
+        solvePrompt: screenshots.length > 1 && i < screenshots.length - 1
+          ? 'Extract this text only, do not solve yet: '
+          : solvePrompt
       });
-      if (result.error) {
-        showError('Ollama error: ' + result.error);
-        return;
+      if (result.error) { showError('Ollama: ' + result.error); return; }
+      if (i === screenshots.length - 1) {
+        // Last screenshot — this has the final answer
+        renderResult(result.text, lang);
+      } else {
+        allExtracted += result.extracted + '\n';
       }
-      combinedText += result.text + '\n';
     }
-    renderResult(combinedText.trim(), lang);
-    window.electronAPI.saveSettings({ ollamaModel: model, language: lang, mode, customPrompt });
+    window.electronAPI.saveSettings({ ollamaVisionModel: visionModel, ollamaCoderModel: coderModel, language: lang, mode, customPrompt });
   } catch(e) {
     showError('Ollama error: ' + e.message);
   } finally {
     document.getElementById('analyzeBtn').disabled = false;
   }
+}
+
+function showOllamaStep(step, label) {
+  const stepLabel = typeof label === 'string' ? label : (step === 1 ? 'Reading screenshot...' : 'Solving with JS expert...');
+  document.getElementById('resultArea').innerHTML = \`
+    <div class="thinking" style="flex-direction:column;align-items:flex-start;gap:6px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="dots"><span></span><span></span><span></span></div>
+        <span>\${stepLabel}</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:2px;">
+        <span style="font-size:9px;padding:2px 8px;border-radius:20px;border:1px solid \${step===1?'var(--accent)':'var(--border2)'};color:\${step===1?'var(--accent)':'var(--muted)'};">1 • read screenshot</span>
+        <span style="font-size:9px;padding:2px 8px;border-radius:20px;border:1px solid \${step===2?'var(--accent2)':'var(--border2)'};color:\${step===2?'var(--accent2)':'var(--muted)'};">2 • solve JS</span>
+      </div>
+      <div style="font-size:9px;color:var(--muted);margin-top:1px;">100% local · no internet · no rate limits</div>
+    </div>\`;
 }
 
 function buildPrompt(lang, mode, count) {
