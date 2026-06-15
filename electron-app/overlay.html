@@ -990,7 +990,7 @@ async function stopVoice() {
   // ── Transcription routing ───────────────────────────────────────────────────
   if (backend === 'ollama') {
     // Ollama mode: fully local via whisper.cpp or openai-whisper python
-    updateVoiceStatus('⏳ Transcribing locally… (first use downloads ~150MB model)', 'active');
+    updateVoiceStatus('⏳ Transcribing locally…', 'active');
     const result = await window.electronAPI.localTranscribe({ audioBase64: base64, mimeType });
     if (result.error) {
       // Show install instructions inline
@@ -1064,6 +1064,7 @@ window.electronAPI.onScreenshotCaptured(b64 => { addShot(b64); });
 window.electronAPI.onClearResult(() => resetAll());
 window.electronAPI.onTriggerAnalyze(() => analyze());
 window.electronAPI.onToggleVoice(() => toggleVoice());
+window.electronAPI.onVoiceStatus(msg => updateVoiceStatus(msg, 'active'));
 window.electronAPI.onSettingsUpdated(s => {
   settings = { ...settings, ...s };
   if (s.apiKey && getPill('backendGroup') === 'gemini') loadModels(s.apiKey, s.model);

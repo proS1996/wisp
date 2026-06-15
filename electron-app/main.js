@@ -543,34 +543,44 @@ ipcMain.handle('local-transcribe', async (_, { audioBase64, mimeType }) => {
     return { error: 'whisper-cli not found. Run: brew install whisper-cpp' };
   }
 
-  // ── Download model if missing ─────────────────────────────────────────────
+  // ── Download model if missing (via curl — handles HF redirects correctly) ──
   if (!fs.existsSync(modelPath)) {
     try { fs.mkdirSync(modelDir, { recursive: true }); } catch {}
+
+    // Notify renderer that we're downloading so it can update the status label
+    const wins = require('electron').BrowserWindow.getAllWindows();
+    wins.forEach(w => w.webContents.send('voice-status', '⬇ Downloading Whisper model (~150MB, one-time)…'));
+
     const modelUrl = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin';
+    const tmpModel  = modelPath + '.download';
+
     const downloaded = await new Promise((resolve) => {
-      const tmpModel = modelPath + '.download';
-      const file = fs.createWriteStream(tmpModel);
-      const request = (url, depth = 0) => {
-        if (depth > 5) { resolve(false); return; }
-        https.get(url, (res) => {
-          if (res.statusCode === 301 || res.statusCode === 302) {
-            request(res.headers.location, depth + 1); return;
-          }
-          if (res.statusCode !== 200) { resolve(false); return; }
-          res.pipe(file);
-          file.on('finish', () => {
-            file.close(() => {
-              try { fs.renameSync(tmpModel, modelPath); resolve(true); }
-              catch { resolve(false); }
-            });
-          });
-        }).on('error', () => resolve(false));
-      };
-      request(modelUrl);
+      // curl handles HuggingFace redirects, cookies, and TLS better than Node https
+      execFile('curl', [
+        '-L',                    // follow redirects
+        '--user-agent', 'Mozilla/5.0',
+        '--retry', '3',
+        '--retry-delay', '2',
+        '-o', tmpModel,
+        modelUrl
+      ], { timeout: 300000 }, (err) => {  // 5 min timeout
+        if (err || !fs.existsSync(tmpModel)) { resolve(false); return; }
+        const size = fs.statSync(tmpModel).size;
+        if (size < 1024 * 1024) { // less than 1MB = definitely failed
+          try { fs.unlinkSync(tmpModel); } catch {}
+          resolve(false); return;
+        }
+        try { fs.renameSync(tmpModel, modelPath); resolve(true); }
+        catch { resolve(false); }
+      });
     });
+
     if (!downloaded) {
       cleanup();
-      return { error: 'Model download failed. Download manually:\n  curl -L https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin -o ~/.cache/whisper/ggml-base.en.bin' };
+      return {
+        error: 'Model download failed.\nRun this once in Terminal:\n' +
+               'mkdir -p ~/.cache/whisper && curl -L "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin" -o ~/.cache/whisper/ggml-base.en.bin'
+      };
     }
   }
 
