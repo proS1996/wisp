@@ -990,7 +990,7 @@ async function stopVoice() {
   // ── Transcription routing ───────────────────────────────────────────────────
   if (backend === 'ollama') {
     // Ollama mode: fully local via whisper.cpp or openai-whisper python
-    updateVoiceStatus('⏳ Transcribing locally…', 'active');
+    updateVoiceStatus('⏳ Transcribing locally… (first use downloads ~150MB model)', 'active');
     const result = await window.electronAPI.localTranscribe({ audioBase64: base64, mimeType });
     if (result.error) {
       // Show install instructions inline

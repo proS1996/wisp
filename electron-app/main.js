@@ -505,210 +505,102 @@ ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
 
 // ─── OLLAMA VOICE TRANSCRIPTION (whisper model) ───────────────────────────────
 ipcMain.handle('local-transcribe', async (_, { audioBase64, mimeType }) => {
-  const fs     = require('fs');
-  const os     = require('os');
-  const path   = require('path');
+  const fs   = require('fs');
+  const os   = require('os');
+  const path = require('path');
   const { execFile, execFileSync } = require('child_process');
+  const https = require('https');
 
+  // ── Paths ─────────────────────────────────────────────────────────────────
   const ext      = (mimeType || 'audio/webm').split(';')[0].split('/')[1] || 'webm';
   const tmpAudio = path.join(os.tmpdir(), `aceprep_voice_${Date.now()}.${ext}`);
   const tmpWav   = tmpAudio.replace(`.${ext}`, '_16k.wav');
+  const modelDir = path.join(os.homedir(), '.cache', 'whisper');
+  const modelPath = path.join(modelDir, 'ggml-base.en.bin');
 
+  // ── Write audio to disk ───────────────────────────────────────────────────
   try { fs.writeFileSync(tmpAudio, Buffer.from(audioBase64, 'base64')); }
-  catch (e) { return { error: 'Could not write audio file: ' + e.message }; }
+  catch (e) { return { error: 'Could not write audio: ' + e.message }; }
 
-  // ── Helper: convert webm → 16kHz mono WAV (whisper.cpp requirement) ────────
-  // ffmpeg ships with macOS 10.15+ as /usr/bin/ffmpeg
-  function convertToWav() {
-    try {
-      execFileSync('ffmpeg', [
-        '-y', '-i', tmpAudio,
-        '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', tmpWav
-      ], { stdio: 'pipe', timeout: 15000 });
-      return true;
-    } catch { return false; }
+  const cleanup = () => {
+    try { fs.unlinkSync(tmpAudio); } catch {}
+    try { fs.unlinkSync(tmpWav); }   catch {}
+  };
+
+  // ── Find whisper-cli ──────────────────────────────────────────────────────
+  let whisperBin = null;
+  const candidates = [
+    '/opt/homebrew/bin/whisper-cli',
+    '/usr/local/bin/whisper-cli',
+    'whisper-cli',
+  ];
+  for (const c of candidates) {
+    try { execFileSync(c, ['-h'], { stdio: 'pipe', timeout: 3000 }); whisperBin = c; break; }
+    catch {}
+  }
+  if (!whisperBin) {
+    cleanup();
+    return { error: 'whisper-cli not found. Run: brew install whisper-cpp' };
   }
 
-  // ── Strategy 1: whisper-cli (brew install whisper-cpp, ~60MB, fully offline) ─
-  function tryWhisperCpp() {
-    const bins = ['whisper-cli', 'whisper-cpp', '/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli'];
-    for (const bin of bins) {
-      try {
-        execFileSync(bin, ['--version'], { stdio: 'pipe', timeout: 3000 });
-        return bin;
-      } catch {}
-    }
-    return null;
-  }
-
-  // ── Strategy 2: openai-whisper python CLI (pip install openai-whisper) ──────
-  function tryWhisperPy() {
-    const pys = ['whisper', `${os.homedir()}/.local/bin/whisper`];
-    for (const py of pys) {
-      try {
-        execFileSync(py, ['--help'], { stdio: 'pipe', timeout: 3000 });
-        return py;
-      } catch {}
-    }
-    // Also try via python3 -m whisper
-    try {
-      execFileSync('python3', ['-c', 'import whisper'], { stdio: 'pipe', timeout: 5000 });
-      return '__python3_module__';
-    } catch {}
-    return null;
-  }
-
-  return new Promise((resolve) => {
-    const cleanup = () => {
-      try { fs.unlinkSync(tmpAudio); } catch {}
-      try { fs.unlinkSync(tmpWav); }   catch {}
-    };
-
-    // Convert to WAV first (needed by whisper tools)
-    const wavReady = convertToWav();
-
-    const whisperCpp = tryWhisperCpp();
-    const whisperPy  = !whisperCpp && tryWhisperPy();
-
-    if (!whisperCpp && !whisperPy) {
+  // ── Download model if missing ─────────────────────────────────────────────
+  if (!fs.existsSync(modelPath)) {
+    try { fs.mkdirSync(modelDir, { recursive: true }); } catch {}
+    const modelUrl = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin';
+    const downloaded = await new Promise((resolve) => {
+      const tmpModel = modelPath + '.download';
+      const file = fs.createWriteStream(tmpModel);
+      const request = (url, depth = 0) => {
+        if (depth > 5) { resolve(false); return; }
+        https.get(url, (res) => {
+          if (res.statusCode === 301 || res.statusCode === 302) {
+            request(res.headers.location, depth + 1); return;
+          }
+          if (res.statusCode !== 200) { resolve(false); return; }
+          res.pipe(file);
+          file.on('finish', () => {
+            file.close(() => {
+              try { fs.renameSync(tmpModel, modelPath); resolve(true); }
+              catch { resolve(false); }
+            });
+          });
+        }).on('error', () => resolve(false));
+      };
+      request(modelUrl);
+    });
+    if (!downloaded) {
       cleanup();
-      resolve({
-        error: 'No local transcription tool found. Install one:\n' +
-               '  brew install whisper-cpp   (recommended, ~60MB)\n' +
-               '  pip install openai-whisper  (alternative)'
-      });
-      return;
+      return { error: 'Model download failed. Download manually:\n  curl -L https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin -o ~/.cache/whisper/ggml-base.en.bin' };
     }
+  }
 
-    const audioIn = wavReady ? tmpWav : tmpAudio;
+  // ── Convert to 16kHz WAV (whisper-cli requires wav/flac/mp3/ogg) ─────────
+  let audioIn = tmpAudio;
+  try {
+    execFileSync('ffmpeg', ['-y', '-i', tmpAudio, '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', tmpWav],
+      { stdio: 'pipe', timeout: 15000 });
+    audioIn = tmpWav;
+  } catch { /* use original if ffmpeg fails */ }
 
-    if (whisperCpp) {
-      // whisper-cli -m <model> -f <file> --output-txt --no-prints
-      // Model auto-detected from common locations
-      const home = os.homedir();
-      const modelDirs = [
-        path.join(home, '.cache', 'whisper'),
-        path.join(home, 'Library', 'Caches', 'whisper'),
-        path.join(home, 'Library', 'Application Support', 'whisper'),
-        '/opt/homebrew/share/whisper-cpp',
-        '/opt/homebrew/share/whisper-cpp/models',
-        '/usr/local/share/whisper-cpp',
-        '/usr/local/share/whisper-cpp/models',
-      ];
-      // Also add brew prefix paths dynamically
-      try {
-        const prefix = require('child_process').execFileSync('brew', ['--prefix'], { encoding: 'utf8', timeout: 3000 }).trim();
-        modelDirs.push(path.join(prefix, 'share', 'whisper-cpp'));
-        modelDirs.push(path.join(prefix, 'share', 'whisper-cpp', 'models'));
-        // Crawl cellar for any whisper-cpp version
-        const cellar = path.join(prefix, 'Cellar', 'whisper-cpp');
-        if (fs.existsSync(cellar)) {
-          for (const ver of fs.readdirSync(cellar)) {
-            modelDirs.push(path.join(cellar, ver, 'share', 'whisper-cpp'));
-            modelDirs.push(path.join(cellar, ver, 'share', 'whisper-cpp', 'models'));
-          }
-        }
-      } catch {}
-
-      let modelPath = null;
-      const modelNames = ['ggml-base.en.bin', 'ggml-small.en.bin', 'ggml-base.bin', 'ggml-tiny.en.bin', 'ggml-tiny.bin'];
-      outer: for (const dir of modelDirs) {
-        for (const m of modelNames) {
-          const p = path.join(dir, m);
-          if (fs.existsSync(p)) { modelPath = p; break outer; }
-        }
-      }
-
-      if (!modelPath) {
-        // Try to auto-download base.en model using whisper-cli's built-in downloader
-        try {
-          execFileSync(whisperCpp, ['--download-model', 'base.en'], { timeout: 120000, stdio: 'pipe' });
-          // After download, search again
-          for (const dir of modelDirs) {
-            for (const m of modelNames) {
-              const p = path.join(dir, m);
-              if (fs.existsSync(p)) { modelPath = p; break; }
-            }
-            if (modelPath) break;
-          }
-        } catch (e) {
-          // Download failed or not supported — also check XDG cache and brew prefix
-          const extraDirs = [
-            path.join(os.homedir(), 'Library', 'Caches', 'whisper'),
-            path.join(os.homedir(), 'Library', 'Application Support', 'whisper'),
-            '/opt/homebrew/share/whisper-cpp/models',
-            '/usr/local/share/whisper-cpp/models',
-            '/opt/homebrew/Cellar/whisper-cpp',
-          ];
-          // Also crawl brew cellar if we can find it
-          try {
-            const prefix = require('child_process').execFileSync('brew', ['--prefix'], { encoding: 'utf8', timeout: 3000 }).trim();
-            extraDirs.push(path.join(prefix, 'share', 'whisper-cpp'));
-            extraDirs.push(path.join(prefix, 'share', 'whisper-cpp', 'models'));
-          } catch {}
-
-          for (const dir of extraDirs) {
-            if (!fs.existsSync(dir)) continue;
-            const walk = (d) => {
-              try {
-                for (const f of fs.readdirSync(d)) {
-                  const full = path.join(d, f);
-                  if (f.match(/ggml.*\.bin$/) && fs.statSync(full).isFile()) return full;
-                  if (fs.statSync(full).isDirectory()) { const r = walk(full); if (r) return r; }
-                }
-              } catch {}
-              return null;
-            };
-            modelPath = walk(dir);
-            if (modelPath) break;
-          }
-        }
-      }
-
-      if (!modelPath) {
-        cleanup();
-        resolve({
-          error: 'whisper-cpp model not found. Run this once in Terminal:\n  whisper-cli --download-model base.en'
-        });
+  // ── Run whisper-cli ───────────────────────────────────────────────────────
+  return new Promise((resolve) => {
+    // -np = no prints, -nt = no timestamps, output goes to stdout
+    const args = ['-m', modelPath, '-f', audioIn, '-np', '-nt', '-l', 'en'];
+    execFile(whisperBin, args, { timeout: 60000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+      cleanup();
+      if (err && !stdout) {
+        resolve({ error: 'whisper-cli failed: ' + (stderr || err.message).split('\n')[0] });
         return;
       }
-
-      const args = ['-m', modelPath, '-f', audioIn, '--output-txt', '-np', '-nt'];
-      execFile(whisperCpp, args, { timeout: 60000 }, (err, stdout, stderr) => {
-        cleanup();
-        if (err) { resolve({ error: 'whisper-cli error: ' + (stderr || err.message) }); return; }
-        const text = (stdout || '').replace(/\[\d+:\d+:\d+\.\d+ --> \d+:\d+:\d+\.\d+\]\s*/g, '').trim();
-        resolve({ text });
-      });
-
-    } else if (whisperPy === '__python3_module__') {
-      // python3 -m whisper <file> --model base --output_format txt --output_dir /tmp
-      const outDir = os.tmpdir();
-      execFile('python3', ['-m', 'whisper', audioIn, '--model', 'base', '--output_format', 'txt', '--output_dir', outDir, '--fp16', 'False'],
-        { timeout: 120000 }, (err, stdout, stderr) => {
-          const txtFile = path.join(outDir, path.basename(audioIn, path.extname(audioIn)) + '.txt');
-          let text = '';
-          try { text = fs.readFileSync(txtFile, 'utf8').trim(); fs.unlinkSync(txtFile); } catch {}
-          cleanup();
-          if (err && !text) { resolve({ error: 'whisper error: ' + (stderr || err.message) }); return; }
-          resolve({ text });
-        }
-      );
-
-    } else {
-      // whisper CLI directly
-      const outDir = os.tmpdir();
-      execFile(whisperPy, [audioIn, '--model', 'base', '--output_format', 'txt', '--output_dir', outDir, '--fp16', 'False'],
-        { timeout: 120000 }, (err, stdout, stderr) => {
-          const txtFile = path.join(outDir, path.basename(audioIn, path.extname(audioIn)) + '.txt');
-          let text = '';
-          try { text = fs.readFileSync(txtFile, 'utf8').trim(); fs.unlinkSync(txtFile); } catch {}
-          cleanup();
-          if (err && !text) { resolve({ error: 'whisper error: ' + (stderr || err.message) }); return; }
-          resolve({ text });
-        }
-      );
-    }
+      // Strip any leftover metal/ggml init lines that sneak into stdout
+      const text = (stdout || '')
+        .split('\n')
+        .filter(l => !l.match(/^(ggml_|load_backend|error:|warning:|\[)/i))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      resolve({ text });
+    });
   });
 });
 
