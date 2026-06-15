@@ -299,7 +299,7 @@
 
     <!-- KEY FORM STATE -->
     <div class="key-form" id="keyForm">
-      <span class="field-label">Gemini API Key</span>
+      <span class="field-label">Gemini API Key <span style="font-weight:400;color:var(--muted)">(for Gemini mode + voice)</span></span>
       <div class="input-row">
         <input type="password" class="key-input" id="apiKeyInput" placeholder="AIza..." autocomplete="off">
         <button class="toggle-vis" id="toggleVis" onclick="toggleVisibility()" title="Show/hide key">👁</button>
@@ -307,6 +307,17 @@
       <div class="hint-text">
         Get a free key at <strong>aistudio.google.com</strong> → API Keys
       </div>
+
+      <span class="field-label" style="margin-top:10px;display:block;">Groq API Key <span style="font-weight:400;color:var(--muted)">(free · voice in Ollama mode)</span></span>
+      <div class="input-row">
+        <input type="password" class="key-input" id="groqKeyInput" placeholder="gsk_..." autocomplete="off">
+        <button class="toggle-vis" onclick="this.previousElementSibling.type = this.previousElementSibling.type === 'password' ? 'text' : 'password'">👁</button>
+      </div>
+      <div class="hint-text">
+        Free at <strong>console.groq.com</strong> → API Keys — no credit card needed.<br>
+        Used <em>only</em> for voice transcription when in Ollama mode.
+      </div>
+
       <div class="form-actions">
         <button class="save-btn" onclick="save()">Save & Close</button>
         <button class="cancel-btn" id="cancelBtn" onclick="cancelForm()" style="display:none">Cancel</button>
@@ -344,6 +355,9 @@ async function init() {
     showSaved(s.apiKey);
   } else {
     showForm(false);
+  }
+  if (s.groqApiKey) {
+    document.getElementById('groqKeyInput').value = s.groqApiKey;
   }
 }
 
@@ -383,14 +397,18 @@ function toggleVisibility() {
 let currentKey = '';
 
 async function save() {
-  const apiKey = document.getElementById('apiKeyInput').value.trim();
-  if (!apiKey) return;
+  const apiKey    = document.getElementById('apiKeyInput').value.trim();
+  const groqApiKey = document.getElementById('groqKeyInput').value.trim();
+  if (!apiKey && !groqApiKey) return;
 
   const btn = document.querySelector('.save-btn');
   btn.textContent = 'Saving…';
   btn.disabled = true;
 
-  await window.electronAPI.saveSettings({ apiKey });
+  const toSave = {};
+  if (apiKey)     toSave.apiKey     = apiKey;
+  if (groqApiKey) toSave.groqApiKey = groqApiKey;
+  await window.electronAPI.saveSettings(toSave);
 
   currentKey = apiKey;
   hasKey = true;
