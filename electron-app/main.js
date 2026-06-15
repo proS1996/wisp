@@ -585,11 +585,31 @@ ipcMain.handle('local-transcribe', async (_, { audioBase64, mimeType }) => {
     if (whisperCpp) {
       // whisper-cli -m <model> -f <file> --output-txt --no-prints
       // Model auto-detected from common locations
+      const home = os.homedir();
       const modelDirs = [
-        `${os.homedir()}/.cache/whisper`,
+        path.join(home, '.cache', 'whisper'),
+        path.join(home, 'Library', 'Caches', 'whisper'),
+        path.join(home, 'Library', 'Application Support', 'whisper'),
         '/opt/homebrew/share/whisper-cpp',
+        '/opt/homebrew/share/whisper-cpp/models',
         '/usr/local/share/whisper-cpp',
+        '/usr/local/share/whisper-cpp/models',
       ];
+      // Also add brew prefix paths dynamically
+      try {
+        const prefix = require('child_process').execFileSync('brew', ['--prefix'], { encoding: 'utf8', timeout: 3000 }).trim();
+        modelDirs.push(path.join(prefix, 'share', 'whisper-cpp'));
+        modelDirs.push(path.join(prefix, 'share', 'whisper-cpp', 'models'));
+        // Crawl cellar for any whisper-cpp version
+        const cellar = path.join(prefix, 'Cellar', 'whisper-cpp');
+        if (fs.existsSync(cellar)) {
+          for (const ver of fs.readdirSync(cellar)) {
+            modelDirs.push(path.join(cellar, ver, 'share', 'whisper-cpp'));
+            modelDirs.push(path.join(cellar, ver, 'share', 'whisper-cpp', 'models'));
+          }
+        }
+      } catch {}
+
       let modelPath = null;
       const modelNames = ['ggml-base.en.bin', 'ggml-small.en.bin', 'ggml-base.bin', 'ggml-tiny.en.bin', 'ggml-tiny.bin'];
       outer: for (const dir of modelDirs) {
@@ -600,10 +620,55 @@ ipcMain.handle('local-transcribe', async (_, { audioBase64, mimeType }) => {
       }
 
       if (!modelPath) {
+        // Try to auto-download base.en model using whisper-cli's built-in downloader
+        try {
+          execFileSync(whisperCpp, ['--download-model', 'base.en'], { timeout: 120000, stdio: 'pipe' });
+          // After download, search again
+          for (const dir of modelDirs) {
+            for (const m of modelNames) {
+              const p = path.join(dir, m);
+              if (fs.existsSync(p)) { modelPath = p; break; }
+            }
+            if (modelPath) break;
+          }
+        } catch (e) {
+          // Download failed or not supported — also check XDG cache and brew prefix
+          const extraDirs = [
+            path.join(os.homedir(), 'Library', 'Caches', 'whisper'),
+            path.join(os.homedir(), 'Library', 'Application Support', 'whisper'),
+            '/opt/homebrew/share/whisper-cpp/models',
+            '/usr/local/share/whisper-cpp/models',
+            '/opt/homebrew/Cellar/whisper-cpp',
+          ];
+          // Also crawl brew cellar if we can find it
+          try {
+            const prefix = require('child_process').execFileSync('brew', ['--prefix'], { encoding: 'utf8', timeout: 3000 }).trim();
+            extraDirs.push(path.join(prefix, 'share', 'whisper-cpp'));
+            extraDirs.push(path.join(prefix, 'share', 'whisper-cpp', 'models'));
+          } catch {}
+
+          for (const dir of extraDirs) {
+            if (!fs.existsSync(dir)) continue;
+            const walk = (d) => {
+              try {
+                for (const f of fs.readdirSync(d)) {
+                  const full = path.join(d, f);
+                  if (f.match(/ggml.*\.bin$/) && fs.statSync(full).isFile()) return full;
+                  if (fs.statSync(full).isDirectory()) { const r = walk(full); if (r) return r; }
+                }
+              } catch {}
+              return null;
+            };
+            modelPath = walk(dir);
+            if (modelPath) break;
+          }
+        }
+      }
+
+      if (!modelPath) {
         cleanup();
         resolve({
-          error: 'whisper-cpp is installed but no model found.\n' +
-                 'Download one: whisper-cli --download-model base.en'
+          error: 'whisper-cpp model not found. Run this once in Terminal:\n  whisper-cli --download-model base.en'
         });
         return;
       }
