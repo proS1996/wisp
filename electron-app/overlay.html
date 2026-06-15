@@ -320,6 +320,7 @@
           </button>
         </div>
         <div class="voice-status" id="voiceStatus"></div>
+        <div id="voiceInstallHint" style="display:none;font-size:9px;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--border2);border-radius:6px;padding:6px 8px;margin-top:4px;line-height:1.5;white-space:pre-wrap;font-family:var(--mono);"></div>
         <div class="prompt-footer">
           <button class="prompt-clear" onclick="clearPrompt()">✕ Clear</button>
           <span class="prompt-chars" id="promptChars">0 chars</span>
@@ -931,6 +932,7 @@ async function startVoice() {
   }
 
   audioChunks = [];
+  document.getElementById('voiceInstallHint').style.display = 'none';
 
   // Prefer webm/opus; fall back to whatever is supported
   const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg', ''].find(t => !t || MediaRecorder.isTypeSupported(t)) || '';
@@ -985,70 +987,36 @@ async function stopVoice() {
 
   const backend = getPill('backendGroup') || 'gemini';
 
-  // ── Transcription: always use Gemini API (works for both backends) ──────────
-  // Ollama handles the *analysis* — Gemini just transcribes audio (one cheap call).
-  // If no Gemini key, offer Groq Whisper (free tier, no CC required).
-  await transcribeAndInsert(base64, mimeType, backend);
-}
+  // ── Transcription routing ───────────────────────────────────────────────────
+  if (backend === 'ollama') {
+    // Ollama mode: fully local via whisper.cpp or openai-whisper python
+    updateVoiceStatus('⏳ Transcribing locally…', 'active');
+    const result = await window.electronAPI.localTranscribe({ audioBase64: base64, mimeType });
+    if (result.error) {
+      // Show install instructions inline
+      updateVoiceStatus('⚠ ' + result.error.split('\n')[0], '');
+      if (result.error.includes('brew') || result.error.includes('pip')) {
+        document.getElementById('voiceInstallHint').style.display = 'block';
+        document.getElementById('voiceInstallHint').textContent =
+          '👆 ' + result.error;
+      }
+      return;
+    }
+    document.getElementById('voiceInstallHint').style.display = 'none';
+    insertTranscript(result.text);
+    updateVoiceStatus('✓ Transcribed locally (100% free & offline) — then Analyze', 'done');
 
-async function transcribeAndInsert(base64, mimeType, backend) {
-  // Try Gemini first (works in both modes, fast)
-  if (settings.apiKey) {
+  } else {
+    // Gemini mode: use Gemini API
+    if (!settings.apiKey) {
+      updateVoiceStatus('⚠ No Gemini API key — add one in Settings', '');
+      return;
+    }
     updateVoiceStatus('⏳ Transcribing…', 'active');
     const result = await window.electronAPI.transcribeAudio({ apiKey: settings.apiKey, audioBase64: base64, mimeType });
-    if (!result.error) {
-      insertTranscript(result.text);
-      const label = backend === 'ollama' ? ' (Gemini transcription · Ollama analysis)' : '';
-      updateVoiceStatus('✓ Done' + label + ' — edit if needed, then Analyze', 'done');
-      return;
-    }
-    // Gemini failed — fall through
-    console.warn('Gemini transcription failed:', result.error);
-  }
-
-  // No Gemini key or Gemini failed → try Groq Whisper (free, no CC needed)
-  if (settings.groqApiKey) {
-    updateVoiceStatus('⏳ Transcribing via Groq Whisper…', 'active');
-    const result = await transcribeGroq(settings.groqApiKey, base64, mimeType);
-    if (!result.error) {
-      insertTranscript(result.text);
-      updateVoiceStatus('✓ Transcribed (Groq Whisper) — edit if needed, then Analyze', 'done');
-      return;
-    }
-    console.warn('Groq transcription failed:', result.error);
-  }
-
-  // Nothing worked — show actionable help
-  updateVoiceStatus(
-    settings.apiKey
-      ? '⚠ Transcription failed — check Gemini API key in Settings'
-      : '⚠ Add a Gemini or Groq API key in Settings to enable voice transcription',
-    ''
-  );
-}
-
-async function transcribeGroq(apiKey, audioBase64, mimeType) {
-  try {
-    const cleanMime = (mimeType || 'audio/webm').split(';')[0];
-    const ext = cleanMime.split('/')[1] || 'webm';
-    // Convert base64 → Blob → File (Groq needs multipart/form-data)
-    const bytes = Uint8Array.from(atob(audioBase64), c => c.charCodeAt(0));
-    const blob  = new Blob([bytes], { type: cleanMime });
-    const file  = new File([blob], `audio.${ext}`, { type: cleanMime });
-    const form  = new FormData();
-    form.append('file', file);
-    form.append('model', 'whisper-large-v3-turbo');
-    form.append('response_format', 'text');
-    const resp = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + apiKey },
-      body: form
-    });
-    if (!resp.ok) return { error: await resp.text() };
-    const text = (await resp.text()).trim();
-    return { text };
-  } catch (e) {
-    return { error: e.message };
+    if (result.error) { updateVoiceStatus('⚠ Transcription failed: ' + result.error, ''); return; }
+    insertTranscript(result.text);
+    updateVoiceStatus('✓ Transcribed — edit if needed, then Analyze', 'done');
   }
 }
 

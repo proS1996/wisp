@@ -505,86 +505,145 @@ ipcMain.handle('ollama-analyze', async (_, { model, imageBase64, prompt }) => {
 
 // ─── OLLAMA VOICE TRANSCRIPTION (whisper model) ───────────────────────────────
 ipcMain.handle('local-transcribe', async (_, { audioBase64, mimeType }) => {
-  const fs   = require('fs');
-  const os   = require('os');
-  const path = require('path');
-  const { execFile } = require('child_process');
-
-  if (process.platform !== 'darwin') {
-    return { error: 'Local transcription is only supported on macOS.' };
-  }
+  const fs     = require('fs');
+  const os     = require('os');
+  const path   = require('path');
+  const { execFile, execFileSync } = require('child_process');
 
   const ext      = (mimeType || 'audio/webm').split(';')[0].split('/')[1] || 'webm';
   const tmpAudio = path.join(os.tmpdir(), `aceprep_voice_${Date.now()}.${ext}`);
-  const tmpSwift = path.join(os.tmpdir(), `aceprep_transcribe_${Date.now()}.swift`);
+  const tmpWav   = tmpAudio.replace(`.${ext}`, '_16k.wav');
 
-  const swiftScript = `
-import Speech
-import AVFoundation
-import Foundation
+  try { fs.writeFileSync(tmpAudio, Buffer.from(audioBase64, 'base64')); }
+  catch (e) { return { error: 'Could not write audio file: ' + e.message }; }
 
-let filePath = CommandLine.arguments[1]
-let fileURL  = URL(fileURLWithPath: filePath)
-
-guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
-      recognizer.isAvailable else {
-  fputs("Recognizer unavailable\\n", stderr); exit(1)
-}
-
-let request = SFSpeechURLRecognitionRequest(url: fileURL)
-request.shouldReportPartialResults = false
-request.addsPunctuation = true
-
-let sema = DispatchSemaphore(value: 0)
-var didSignal = false
-
-SFSpeechRecognizer.requestAuthorization { status in
-  guard status == .authorized else {
-    fputs("Not authorized\\n", stderr)
-    sema.signal()
-    return
+  // ── Helper: convert webm → 16kHz mono WAV (whisper.cpp requirement) ────────
+  // ffmpeg ships with macOS 10.15+ as /usr/bin/ffmpeg
+  function convertToWav() {
+    try {
+      execFileSync('ffmpeg', [
+        '-y', '-i', tmpAudio,
+        '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', tmpWav
+      ], { stdio: 'pipe', timeout: 15000 });
+      return true;
+    } catch { return false; }
   }
-  recognizer.recognitionTask(with: request) { result, error in
-    if let error = error {
-      fputs("Error: \\(error.localizedDescription)\\n", stderr)
-      if !didSignal { didSignal = true; sema.signal() }
-      return
+
+  // ── Strategy 1: whisper-cli (brew install whisper-cpp, ~60MB, fully offline) ─
+  function tryWhisperCpp() {
+    const bins = ['whisper-cli', 'whisper-cpp', '/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli'];
+    for (const bin of bins) {
+      try {
+        execFileSync(bin, ['--version'], { stdio: 'pipe', timeout: 3000 });
+        return bin;
+      } catch {}
     }
-    if let result = result, result.isFinal {
-      print(result.bestTranscription.formattedString)
-      if !didSignal { didSignal = true; sema.signal() }
-    }
+    return null;
   }
-}
 
-sema.wait()
-`;
-
-  try {
-    fs.writeFileSync(tmpAudio, Buffer.from(audioBase64, 'base64'));
-    fs.writeFileSync(tmpSwift, swiftScript);
-  } catch (e) {
-    return { error: 'Could not write temp files: ' + e.message };
+  // ── Strategy 2: openai-whisper python CLI (pip install openai-whisper) ──────
+  function tryWhisperPy() {
+    const pys = ['whisper', `${os.homedir()}/.local/bin/whisper`];
+    for (const py of pys) {
+      try {
+        execFileSync(py, ['--help'], { stdio: 'pipe', timeout: 3000 });
+        return py;
+      } catch {}
+    }
+    // Also try via python3 -m whisper
+    try {
+      execFileSync('python3', ['-c', 'import whisper'], { stdio: 'pipe', timeout: 5000 });
+      return '__python3_module__';
+    } catch {}
+    return null;
   }
 
   return new Promise((resolve) => {
-    execFile('swift', [tmpSwift, tmpAudio], { timeout: 30000 }, (err, stdout, stderr) => {
+    const cleanup = () => {
       try { fs.unlinkSync(tmpAudio); } catch {}
-      try { fs.unlinkSync(tmpSwift); } catch {}
+      try { fs.unlinkSync(tmpWav); }   catch {}
+    };
 
-      if (err) {
-        const msg = (stderr || '').trim() || err.message || 'Unknown error';
-        if (err.code === 'ENOENT') {
-          resolve({ error: 'swift not found — install with: xcode-select --install' });
-        } else if (msg.includes('Not authorized')) {
-          resolve({ error: 'Allow Speech Recognition in System Preferences → Privacy → Speech Recognition.' });
-        } else {
-          resolve({ error: 'Transcription failed: ' + msg });
+    // Convert to WAV first (needed by whisper tools)
+    const wavReady = convertToWav();
+
+    const whisperCpp = tryWhisperCpp();
+    const whisperPy  = !whisperCpp && tryWhisperPy();
+
+    if (!whisperCpp && !whisperPy) {
+      cleanup();
+      resolve({
+        error: 'No local transcription tool found. Install one:\n' +
+               '  brew install whisper-cpp   (recommended, ~60MB)\n' +
+               '  pip install openai-whisper  (alternative)'
+      });
+      return;
+    }
+
+    const audioIn = wavReady ? tmpWav : tmpAudio;
+
+    if (whisperCpp) {
+      // whisper-cli -m <model> -f <file> --output-txt --no-prints
+      // Model auto-detected from common locations
+      const modelDirs = [
+        `${os.homedir()}/.cache/whisper`,
+        '/opt/homebrew/share/whisper-cpp',
+        '/usr/local/share/whisper-cpp',
+      ];
+      let modelPath = null;
+      const modelNames = ['ggml-base.en.bin', 'ggml-small.en.bin', 'ggml-base.bin', 'ggml-tiny.en.bin', 'ggml-tiny.bin'];
+      outer: for (const dir of modelDirs) {
+        for (const m of modelNames) {
+          const p = path.join(dir, m);
+          if (fs.existsSync(p)) { modelPath = p; break outer; }
         }
+      }
+
+      if (!modelPath) {
+        cleanup();
+        resolve({
+          error: 'whisper-cpp is installed but no model found.\n' +
+                 'Download one: whisper-cli --download-model base.en'
+        });
         return;
       }
-      resolve({ text: stdout.trim() });
-    });
+
+      const args = ['-m', modelPath, '-f', audioIn, '--output-txt', '-np', '-nt'];
+      execFile(whisperCpp, args, { timeout: 60000 }, (err, stdout, stderr) => {
+        cleanup();
+        if (err) { resolve({ error: 'whisper-cli error: ' + (stderr || err.message) }); return; }
+        const text = (stdout || '').replace(/\[\d+:\d+:\d+\.\d+ --> \d+:\d+:\d+\.\d+\]\s*/g, '').trim();
+        resolve({ text });
+      });
+
+    } else if (whisperPy === '__python3_module__') {
+      // python3 -m whisper <file> --model base --output_format txt --output_dir /tmp
+      const outDir = os.tmpdir();
+      execFile('python3', ['-m', 'whisper', audioIn, '--model', 'base', '--output_format', 'txt', '--output_dir', outDir, '--fp16', 'False'],
+        { timeout: 120000 }, (err, stdout, stderr) => {
+          const txtFile = path.join(outDir, path.basename(audioIn, path.extname(audioIn)) + '.txt');
+          let text = '';
+          try { text = fs.readFileSync(txtFile, 'utf8').trim(); fs.unlinkSync(txtFile); } catch {}
+          cleanup();
+          if (err && !text) { resolve({ error: 'whisper error: ' + (stderr || err.message) }); return; }
+          resolve({ text });
+        }
+      );
+
+    } else {
+      // whisper CLI directly
+      const outDir = os.tmpdir();
+      execFile(whisperPy, [audioIn, '--model', 'base', '--output_format', 'txt', '--output_dir', outDir, '--fp16', 'False'],
+        { timeout: 120000 }, (err, stdout, stderr) => {
+          const txtFile = path.join(outDir, path.basename(audioIn, path.extname(audioIn)) + '.txt');
+          let text = '';
+          try { text = fs.readFileSync(txtFile, 'utf8').trim(); fs.unlinkSync(txtFile); } catch {}
+          cleanup();
+          if (err && !text) { resolve({ error: 'whisper error: ' + (stderr || err.message) }); return; }
+          resolve({ text });
+        }
+      );
+    }
   });
 });
 
