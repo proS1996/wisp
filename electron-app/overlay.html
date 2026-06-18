@@ -291,6 +291,7 @@
       <div class="pill-group" id="modeGroup">
         <button class="pill active" data-val="full"  onclick="setPill('modeGroup',this)">Full Solution</button>
         <button class="pill"        data-val="hints" onclick="setPill('modeGroup',this)">Hints Only</button>
+        <button class="pill"        data-val="faang" onclick="setPill('modeGroup',this)">FAANG Mode</button>
       </div>
     </div>
 
@@ -306,9 +307,12 @@
       <div class="prompt-body" id="promptBody">
         <div class="prompt-presets" id="presetGroup">
           <button class="preset-btn" data-prompt="" onclick="applyPreset(this,'')">Default</button>
+          <button class="preset-btn" data-prompt="faang-full" onclick="applyPreset(this,'faang-full')">FAANG Full</button>
+          <button class="preset-btn" data-prompt="faang-hints" onclick="applyPreset(this,'faang-hints')">FAANG Hints</button>
           <button class="preset-btn" data-prompt="one-liner" onclick="applyPreset(this,'one-liner')">One-liner</button>
           <button class="preset-btn" data-prompt="direct-solution" onclick="applyPreset(this,'direct-solution')">Code Only</button>
           <button class="preset-btn" data-prompt="explain-only" onclick="applyPreset(this,'explain-only')">Explain</button>
+          <button class="preset-btn" data-prompt="debug" onclick="applyPreset(this,'debug')">Debug</button>
         </div>
         <div style="position:relative;-webkit-app-region:no-drag;">
           <textarea class="prompt-textarea" id="customPromptInput"
@@ -711,24 +715,33 @@ async function analyzeWithOllama(lang, mode, customPrompt) {
   const model = getPill('ollamaCoderGroup') || ollamaCoderModels[0]?.name;
   if (!model) { showError('No coder model found. Download qwen2.5-coder:1.5b from the Ollama section.'); return; }
 
+  // In FAANG mode, the prompt IS the question — no custom text required
+  const isFaangMode = mode === 'faang' || mode === 'hints';
   const question = customPrompt || document.getElementById('customPromptInput')?.value.trim();
-  if (!question) {
+
+  if (!question && !isFaangMode) {
     const body = document.getElementById('promptBody');
     const ta   = document.getElementById('customPromptInput');
     if (body) body.classList.add('show');
     document.getElementById('promptChevron').classList.add('open');
     if (ta) { ta.style.border = '1.5px solid var(--accent)'; ta.focus(); setTimeout(() => ta.style.border = '', 2000); }
-    showError('Type your JS question in the Custom Prompt box above, then hit Analyze.');
+    showError('Paste your interview question in the Custom Prompt box, then hit Analyze.\n\nTip: Switch to OCR (Free) backend + take a screenshot instead!');
     return;
   }
 
+  const modeLabel = mode === 'faang' ? '🎯 FAANG Mode' : mode === 'hints' ? '💡 Hints Mode' : '🤖 Solving';
   document.getElementById('analyzeBtn').disabled = true;
   document.getElementById('resultArea').innerHTML =
     '<div class="thinking"><div class="dots"><span></span><span></span><span></span></div>' +
-    'Solving with ' + model.split(':')[0] + '… (local · no limits)</div>';
+    modeLabel + ' · ' + model.split(':')[0] + ' · local · no limits</div>';
+
+  // Build prompt using shared builder so all modes get chain-of-thought
+  const fullPrompt = question
+    ? buildPrompt(lang, mode, 0).replace('I am sending 0 screenshots of the same problem.\n\n', '') + '\n\nPROBLEM:\n' + question
+    : buildPrompt(lang, mode, 0).replace('I am sending 0 screenshots of the same problem.\n\n', '') + '\n\nPROBLEM:\n[solve the problem from the screenshot context]';
 
   try {
-    const result = await window.electronAPI.ollamaAnalyze({ model, imageBase64: null, prompt: question });
+    const result = await window.electronAPI.ollamaAnalyze({ model, imageBase64: null, prompt: fullPrompt });
     if (result.error) { showError('Ollama: ' + result.error); return; }
     renderResult(result.text, lang);
     window.electronAPI.saveSettings({ ollamaCoderModel: model, language: lang, mode, customPrompt: question });
@@ -820,20 +833,51 @@ async function analyzeWithOCR(lang, mode, customPrompt) {
 }
 
 function buildOCRPrompt(lang, mode, customPrompt, ocrText) {
-  const base = customPrompt ||
-    (mode === 'hints'
-      ? 'Interview problem. Answer ONCE:\nPATTERN: algorithm in 1 sentence\nHINTS: 3 short hints\nCOMPLEXITY: Time O(?), Space O(?)'
-      : 'Interview problem. Answer ONCE:\nAPPROACH: 2-3 bullets\nCODE: clean ' + lang + ' solution\nCOMPLEXITY: Time O(?), Space O(?)\nRules: ' + lang + ' only, no repetition, no filler.');
-  return 'Here is the problem extracted from a screenshot:\n\n"""\n' + ocrText + '\n"""\n\n' + base;
+  const problemBlock = 'Here is the problem extracted from a screenshot:\n"""\n' + ocrText + '\n"""\n\n';
+
+  if (customPrompt) return problemBlock + customPrompt + '\nUse ' + lang + ' for all code.';
+
+  if (mode === 'faang') {
+    return problemBlock + PRESET_PROMPTS['faang-full'] + '\nUse ' + lang + ' for all code.';
+  }
+  if (mode === 'hints') {
+    return problemBlock + PRESET_PROMPTS['faang-hints'];
+  }
+  return (
+    problemBlock +
+    'Solve this ' + lang + ' interview problem. Answer ONCE, format exactly:\n' +
+    'PATTERN: [algorithm] — [why it fits in one sentence]\n' +
+    'TRACE: [walk through the given example step by step]\n' +
+    'EDGE CASES: [2 specific cases]\n' +
+    'CODE:\n[complete working ' + lang + ']\n' +
+    'COMPLEXITY: Time O(?) — [reason] | Space O(?) — [reason]\n' +
+    'VERIFY: [re-trace example through code, confirm output]'
+  );
 }
 
 
 function buildPrompt(lang, mode, count) {
-  const pre = count > 1 ? 'I am sending ' + count + ' screenshots showing the full problem.\n\n' : '';
+  const pre = count > 1 ? 'I am sending ' + count + ' screenshots of the same problem.\n\n' : '';
   const custom = document.getElementById('customPromptInput')?.value.trim();
-  if (custom) return pre + custom + '\n\nUse ' + lang + ' for any code.';
-  if (mode === 'hints') return pre + 'JavaScript interview problem. Answer ONCE with:\nPATTERN: algorithm in 1 sentence\nHINTS: 3 short hints\nCOMPLEXITY: Time O(?), Space O(?)';
-  return pre + 'JavaScript interview problem. Answer ONCE with:\nAPPROACH: 2-3 bullets\nCODE: clean ' + lang + ' solution\nCOMPLEXITY: Time O(?), Space O(?)\nRules: ' + lang + ' only, no repetition.';
+  if (custom) return pre + custom + '\n\nUse ' + lang + ' for all code.';
+
+  if (mode === 'faang') {
+    return pre + PRESET_PROMPTS['faang-full'] + '\n\nUse ' + lang + ' for all code.';
+  }
+  if (mode === 'hints') {
+    return pre + PRESET_PROMPTS['faang-hints'];
+  }
+  // default full
+  return (
+    pre +
+    'Solve this ' + lang + ' interview problem. Answer ONCE, format exactly:\n' +
+    'PATTERN: [algorithm] — [why it fits in one sentence]\n' +
+    'TRACE: [walk through the given example step by step]\n' +
+    'EDGE CASES: [2 specific cases]\n' +
+    'CODE:\n[complete working ' + lang + ' — no placeholders]\n' +
+    'COMPLEXITY: Time O(?) — [reason] | Space O(?) — [reason]\n' +
+    'VERIFY: [re-trace example through code]'
+  );
 }
 
 // ── RATE LIMIT UI ─────────────────────────────────────────────────────────────
@@ -967,11 +1011,73 @@ function getPill(groupId) {
 function setOpacity(v) { window.electronAPI.setOpacity(v); }
 
 // ── CUSTOM PROMPT ─────────────────────────────────────────────────────────────
+const FEW_SHOT_EXAMPLE = `
+EXAMPLE (study this format):
+Problem: Given array nums and target, return indices of two numbers that add to target.
+Input: nums = [2,7,11,15], target = 9
+
+PATTERN: Hash map — store complement at each step for O(1) lookup instead of nested O(n²) search.
+TRACE:
+  i=0, num=2, complement=7, map={} → 7 not in map → store {2:0}
+  i=1, num=7, complement=2, map={2:0} → 2 found at index 0 → return [0,1] ✓
+EDGE CASES:
+  1. No solution: loop ends without return → return [] (problem guarantees one solution exists)
+  2. Duplicate values [3,3] target=6: map stores {3:0}, then at i=1 complement=3 is in map → [0,1] ✓
+CODE:
+const twoSum = (nums, target) => {
+  const map = new Map();
+  for (let i = 0; i < nums.length; i++) {
+    const complement = target - nums[i];
+    if (map.has(complement)) return [map.get(complement), i];
+    map.set(nums[i], i);
+  }
+  return [];
+};
+COMPLEXITY: Time O(n) — single pass | Space O(n) — map stores at most n entries
+VERIFY: nums=[2,7,11,15], target=9 → i=0: store 2→0. i=1: complement=2 found at 0 → return [0,1] ✓ matches expected
+`;
+
 const PRESET_PROMPTS = {
-  '':               '',
-  'one-liner':      'Answer in one sentence only — the core idea or solution. No code.',
-  'direct-solution':'Give only the complete working code. No explanation, no complexity, just clean runnable code.',
-  'explain-only':   'Explain this in plain English only. No code. Focus on the concept and intuition.',
+  '': '',
+
+  'faang-full':
+    FEW_SHOT_EXAMPLE +
+    '\nNow solve the problem above using the EXACT same format.\n' +
+    'Before writing any code:\n' +
+    '1. Identify the algorithm pattern and WHY it fits\n' +
+    '2. Trace the given example step by step showing variable changes\n' +
+    '3. List at least 2 edge cases\n' +
+    'Then write clean ES6+ JavaScript. Then verify by re-tracing the example through your code.',
+
+  'faang-hints':
+    'You are a FAANG interview coach. Give ONLY hints — never the full solution.\n' +
+    'Format:\n' +
+    'PATTERN: The algorithm family this belongs to (1 sentence)\n' +
+    'KEY INSIGHT: The one observation that unlocks the solution (1 sentence, no spoilers)\n' +
+    'HINTS:\n' +
+    '  1. [directional hint — what data structure to think about]\n' +
+    '  2. [complexity hint — what time complexity is achievable]\n' +
+    '  3. [approach hint — which edge of the problem to attack first]\n' +
+    'AVOID: Common mistakes interviewers see on this problem type\n' +
+    'Do NOT write any code.',
+
+  'one-liner':
+    'Answer in one sentence only — the core idea or solution pattern. No code.',
+
+  'direct-solution':
+    'Give only the complete working JavaScript code. No explanation, no complexity, no preamble. Just clean runnable ES6+ code.',
+
+  'explain-only':
+    'Explain this problem and its solution in plain English only. No code.\n' +
+    'Cover: what the problem is asking, the key insight, the algorithm, and why it works.',
+
+  'debug':
+    'The code I am about to show you has a bug. Your job:\n' +
+    '1. IDENTIFY the exact bug (line number if visible, what is wrong)\n' +
+    '2. EXPLAIN why it is wrong (what it does vs what it should do)\n' +
+    '3. FIX it with minimal changes\n' +
+    '4. VERIFY the fix works on the given example\n' +
+    'Be specific — do not rewrite the whole solution.',
 };
 
 function togglePromptPanel() {
