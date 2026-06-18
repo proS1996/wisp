@@ -29,4 +29,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onOllamaPullProgress:  (cb) => ipcRenderer.on('ollama-pull-progress',   (_, d) => cb(d)),
   transcribeAudio:       (p)  => ipcRenderer.invoke('transcribe-audio', p),
   localTranscribe:       (p)  => ipcRenderer.invoke('local-transcribe', p),
+  ocrScreenshot:         (p)  => ipcRenderer.invoke('ocr-screenshot', p),
 });

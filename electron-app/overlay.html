@@ -210,6 +210,7 @@
       <div class="pill-group" id="backendGroup">
         <button class="pill active" data-val="gemini" onclick="setBackend('gemini',this)">☁ Gemini</button>
         <button class="pill"        data-val="ollama" onclick="setBackend('ollama',this)">🖥 Ollama (Free)</button>
+        <button class="pill"        data-val="ocr"    onclick="setBackend('ocr',this)">🔍 OCR (Free)</button>
       </div>
     </div>
 
@@ -421,6 +422,10 @@ async function init() {
     document.querySelectorAll('#backendGroup .pill').forEach(b => b.classList.toggle('active', b.dataset.val === 'ollama'));
     showOllamaUI();
     setTimeout(() => refreshOllamaStatus(), 150);
+  } else if (backend === 'ocr') {
+    document.querySelectorAll('#backendGroup .pill').forEach(b => b.classList.toggle('active', b.dataset.val === 'ocr'));
+    showOCRUI();
+    setTimeout(() => refreshOllamaStatus(), 150);
   } else {
     showGeminiUI();
     if (settings.apiKey) loadModels(settings.apiKey, settings.model);
@@ -443,6 +448,13 @@ function showOllamaUI() {
   document.getElementById('ssStrip').classList.remove('show');
 }
 
+function showOCRUI() {
+  document.getElementById('geminiSection').style.display = 'none';
+  document.getElementById('ollamaSection').style.display = 'flex';
+  // OCR needs screenshots
+  document.getElementById('ssEmpty').style.display = 'block';
+}
+
 function setBackend(val, btn) {
   setPill('backendGroup', btn);
   window.electronAPI.saveSettings({ backend: val });
@@ -456,6 +468,10 @@ function setBackend(val, btn) {
       const ta = document.getElementById('customPromptInput');
       if (ta) { ta.focus(); ta.placeholder = 'Paste your JS interview question here…'; }
     }, 150);
+  } else if (val === 'ocr') {
+    showOCRUI();
+    refreshOllamaStatus();
+    document.getElementById('customPromptInput').placeholder = 'Optional custom instruction for OCR+AI analysis…';
   } else {
     showGeminiUI();
     document.getElementById('customPromptInput').placeholder = 'Type a custom instruction… or leave empty for default';
@@ -646,6 +662,11 @@ async function analyze() {
     return;
   }
 
+  if (backend === 'ocr') {
+    await analyzeWithOCR(lang, mode, custom);
+    return;
+  }
+
   // Gemini
   if (!screenshots.length) { showError('No screenshot. Press ⌘⇧S to capture.'); return; }
   if (!settings.apiKey)    { showError('No API key. Press ⌘⇧C → Settings.'); return; }
@@ -718,7 +739,86 @@ async function analyzeWithOllama(lang, mode, customPrompt) {
   }
 }
 
-// ── PROMPT BUILDER ────────────────────────────────────────────────────────────
+// ── OCR ANALYZE (FREE — Apple Vision, no API key) ─────────────────────────────
+async function analyzeWithOCR(lang, mode, customPrompt) {
+  if (!screenshots.length) { showError('No screenshot. Press ⌘⇧S to capture.'); return; }
+
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('resultArea').innerHTML =
+    '<div class="thinking"><div class="dots"><span></span><span></span><span></span></div>' +
+    '📖 Extracting text with Apple Vision OCR… (free · no API key)</div>';
+
+  // Run OCR on all screenshots and combine text
+  let allText = '';
+  for (let i = 0; i < screenshots.length; i++) {
+    try {
+      const result = await window.electronAPI.ocrScreenshot({ imageBase64: screenshots[i] });
+      if (result.error) {
+        showError('OCR error: ' + result.error +
+          '\n\nSetup (one-time):\n  pip3 install ocrmac\n\nOr install Tesseract:\n  brew install tesseract');
+        document.getElementById('analyzeBtn').disabled = false;
+        return;
+      }
+      if (result.text) {
+        allText += (allText ? '\n\n--- Screenshot ' + (i + 1) + ' ---\n' : '') + result.text;
+      }
+    } catch(e) {
+      showError('OCR failed: ' + e.message);
+      document.getElementById('analyzeBtn').disabled = false;
+      return;
+    }
+  }
+
+  if (!allText.trim()) {
+    showError('OCR returned no text. Make sure the screenshot contains readable text (code, problem statement, etc.).');
+    document.getElementById('analyzeBtn').disabled = false;
+    return;
+  }
+
+  // Show extracted text briefly, then solve with Ollama coder model (local)
+  const coderModel = getPill('ollamaCoderGroup') || (typeof ollamaCoderModels !== 'undefined' && ollamaCoderModels[0]?.name);
+
+  if (!coderModel) {
+    // No Ollama — just show the extracted text
+    document.getElementById('resultArea').innerHTML =
+      '<div style="background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:10px;">' +
+      '<div style="font-size:10px;color:var(--accent2);font-weight:700;margin-bottom:6px;">📋 OCR EXTRACTED TEXT</div>' +
+      '<pre style="font-size:11px;color:var(--text);white-space:pre-wrap;font-family:var(--mono);margin:0;">' +
+      allText.replace(/</g,'&lt;').replace(/>/g,'&gt;') +
+      '</pre><div style="margin-top:8px;font-size:10px;color:var(--muted);">💡 Install Ollama + a coder model to also get AI answers with OCR backend.</div>' +
+      '</div>';
+    document.getElementById('resetBtn').classList.add('show');
+    document.getElementById('analyzeBtn').disabled = false;
+    return;
+  }
+
+  // Solve with local Ollama using the extracted text
+  document.getElementById('resultArea').innerHTML =
+    '<div class="thinking"><div class="dots"><span></span><span></span><span></span></div>' +
+    '🤖 Solving with ' + coderModel.split(':')[0] + ' (local · free · no limits)</div>';
+
+  const prompt = buildOCRPrompt(lang, mode, customPrompt, allText);
+  try {
+    const result = await window.electronAPI.ollamaAnalyze({ model: coderModel, imageBase64: null, prompt });
+    if (result.error) { showError('Ollama: ' + result.error); return; }
+    renderResult(result.text, lang);
+    window.electronAPI.saveSettings({ language: lang, mode });
+  } catch(e) {
+    showError('Error: ' + e.message);
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+}
+
+function buildOCRPrompt(lang, mode, customPrompt, ocrText) {
+  const base = customPrompt ||
+    (mode === 'hints'
+      ? 'Interview problem. Answer ONCE:\nPATTERN: algorithm in 1 sentence\nHINTS: 3 short hints\nCOMPLEXITY: Time O(?), Space O(?)'
+      : 'Interview problem. Answer ONCE:\nAPPROACH: 2-3 bullets\nCODE: clean ' + lang + ' solution\nCOMPLEXITY: Time O(?), Space O(?)\nRules: ' + lang + ' only, no repetition, no filler.');
+  return 'Here is the problem extracted from a screenshot:\n\n"""\n' + ocrText + '\n"""\n\n' + base;
+}
+
+
 function buildPrompt(lang, mode, count) {
   const pre = count > 1 ? 'I am sending ' + count + ' screenshots showing the full problem.\n\n' : '';
   const custom = document.getElementById('customPromptInput')?.value.trim();
@@ -840,6 +940,7 @@ function resetAll() {
   document.getElementById('resetBtn').classList.remove('show');
   const backend = getPill('backendGroup') || 'gemini';
   if (backend !== 'ollama') document.getElementById('ssEmpty').style.display = 'block';
+  // OCR always needs screenshots shown
 }
 
 // ── PILL HELPERS ──────────────────────────────────────────────────────────────

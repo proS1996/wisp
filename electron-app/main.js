@@ -436,6 +436,62 @@ app.whenReady().then(async () => {
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
+// ─── OCR (FREE — Apple Vision via ocrmac, no API key needed) ─────────────────
+ipcMain.handle('ocr-screenshot', async (_, { imageBase64 }) => {
+  const fs     = require('fs');
+  const os     = require('os');
+  const path   = require('path');
+  const { execFile } = require('child_process');
+
+  // Write the base64 PNG to a temp file
+  const tmpImg = path.join(os.tmpdir(), `aceprep_ocr_${Date.now()}.png`);
+  try {
+    fs.writeFileSync(tmpImg, Buffer.from(imageBase64, 'base64'));
+  } catch (e) {
+    return { error: 'Could not write temp image: ' + e.message };
+  }
+
+  const cleanup = () => { try { fs.unlinkSync(tmpImg); } catch {} };
+
+  // Path to our bundled OCR script (lives next to main.js)
+  const scriptPath = path.join(__dirname, 'ocr_extract.py');
+
+  // Try python3 interpreters in order
+  const pythons = ['python3', '/usr/bin/python3', '/opt/homebrew/bin/python3', '/usr/local/bin/python3'];
+
+  for (const py of pythons) {
+    try {
+      const result = await new Promise((resolve) => {
+        execFile(py, [scriptPath, tmpImg], { timeout: 30000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+          if (err && !stdout) {
+            resolve({ _err: err.message });
+            return;
+          }
+          try {
+            resolve(JSON.parse(stdout.trim()));
+          } catch {
+            resolve({ _err: 'Could not parse OCR output: ' + stdout.slice(0, 200) });
+          }
+        });
+      });
+
+      if (result._err) continue; // try next python
+
+      cleanup();
+      if (result.error) return { error: result.error };
+      return { text: result.text || '' };
+
+    } catch (e) {
+      continue;
+    }
+  }
+
+  cleanup();
+  return {
+    error: 'python3 not found.\n\nInstall OCR support:\n  brew install python\n  pip3 install ocrmac'
+  };
+});
+
 // ─── OLLAMA ──────────────────────────────────────────────────────────────────
 function ollamaRequest(path, method, body) {
   const http = require('http');
