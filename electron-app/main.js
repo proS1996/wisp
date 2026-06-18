@@ -436,7 +436,7 @@ app.whenReady().then(async () => {
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
-// ─── OCR (FREE — Apple Vision via ocrmac, no API key needed) ─────────────────
+// ─── OCR (FREE — Apple Vision via ocrmac/Swift/Tesseract, no API key) ────────
 ipcMain.handle('ocr-screenshot', async (_, { imageBase64 }) => {
   const fs     = require('fs');
   const os     = require('os');
@@ -456,39 +456,65 @@ ipcMain.handle('ocr-screenshot', async (_, { imageBase64 }) => {
   // Path to our bundled OCR script (lives next to main.js)
   const scriptPath = path.join(__dirname, 'ocr_extract.py');
 
-  // Try python3 interpreters in order
-  const pythons = ['python3', '/usr/bin/python3', '/opt/homebrew/bin/python3', '/usr/local/bin/python3'];
+  // Try every python3 location that might exist on macOS
+  const pythons = [
+    'python3',
+    '/usr/bin/python3',
+    '/opt/homebrew/bin/python3',   // Apple Silicon brew
+    '/usr/local/bin/python3',      // Intel brew
+    '/Library/Developer/CommandLineTools/usr/bin/python3', // Xcode CLT
+    'python',
+  ];
+
+  let lastErr = '';
 
   for (const py of pythons) {
-    try {
-      const result = await new Promise((resolve) => {
-        execFile(py, [scriptPath, tmpImg], { timeout: 30000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
-          if (err && !stdout) {
-            resolve({ _err: err.message });
-            return;
-          }
-          try {
-            resolve(JSON.parse(stdout.trim()));
-          } catch {
-            resolve({ _err: 'Could not parse OCR output: ' + stdout.slice(0, 200) });
-          }
-        });
+    const result = await new Promise((resolve) => {
+      execFile(py, [scriptPath, tmpImg], { timeout: 30000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout, stderr) => {
+        if (err && !stdout) {
+          resolve({ _err: (stderr || err.message).slice(0, 300) });
+          return;
+        }
+        const raw = (stdout || '').trim();
+        // Find the last JSON object in output (Swift/ocrmac may print other stuff before)
+        const jsonMatch = raw.match(/\{[\s\S]*\}$/);
+        if (!jsonMatch) {
+          resolve({ _err: 'No JSON in output: ' + raw.slice(0, 200) });
+          return;
+        }
+        try {
+          resolve(JSON.parse(jsonMatch[0]));
+        } catch {
+          resolve({ _err: 'Could not parse JSON: ' + raw.slice(0, 200) });
+        }
       });
+    });
 
-      if (result._err) continue; // try next python
-
-      cleanup();
-      if (result.error) return { error: result.error };
-      return { text: result.text || '' };
-
-    } catch (e) {
+    if (result._err) {
+      lastErr = result._err;
+      // If python itself wasn't found, try next; otherwise it ran but failed
+      if (!lastErr.includes('No such file') && !lastErr.includes('not found') && !lastErr.includes('command not found')) {
+        // Python ran but the script had an error — stop trying other pythons
+        break;
+      }
       continue;
     }
+
+    cleanup();
+    if (result.error) return { error: result.error };
+    return { text: result.text || '' };
   }
 
   cleanup();
   return {
-    error: 'python3 not found.\n\nInstall OCR support:\n  brew install python\n  pip3 install ocrmac'
+    error:
+      'python3 not found on this system.\n\n' +
+      'Quickest fix — install Xcode Command Line Tools (free):\n' +
+      '  xcode-select --install\n\n' +
+      'This also unlocks the Swift OCR engine (zero extra installs).\n\n' +
+      'Or install Python + ocrmac:\n' +
+      '  brew install python && pip3 install ocrmac\n\n' +
+      'Last error: ' + lastErr
   };
 });
 

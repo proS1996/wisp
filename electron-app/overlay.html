@@ -754,8 +754,17 @@ async function analyzeWithOCR(lang, mode, customPrompt) {
     try {
       const result = await window.electronAPI.ocrScreenshot({ imageBase64: screenshots[i] });
       if (result.error) {
-        showError('OCR error: ' + result.error +
-          '\n\nSetup (one-time):\n  pip3 install ocrmac\n\nOr install Tesseract:\n  brew install tesseract');
+        // Format multi-line error nicely with code blocks
+        const lines = result.error.split('\n');
+        const html = lines.map(l => {
+          if (l.match(/^\s{2,}/)) {
+            return '<code style="display:block;background:rgba(0,0,0,.3);border-radius:4px;padding:2px 6px;margin:2px 0;font-family:var(--mono);font-size:10px;color:var(--accent2);">' + l.trim().replace(/</g,'&lt;') + '</code>';
+          }
+          return '<span style="color:var(--muted);font-size:10px;">' + l.replace(/</g,'&lt;') + '</span>';
+        }).join('<br>');
+        document.getElementById('resultArea').innerHTML =
+          '<div class="error-msg"><strong>⚠ OCR Setup Needed</strong><br><br>' + html + '</div>';
+        document.getElementById('resetBtn').classList.add('show');
         document.getElementById('analyzeBtn').disabled = false;
         return;
       }
