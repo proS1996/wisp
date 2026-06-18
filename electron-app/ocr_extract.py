@@ -3,12 +3,6 @@
 ocr_extract.py — Free macOS OCR using Apple Vision framework.
 Usage: python3 ocr_extract.py <image_path>
 Prints JSON to stdout. No API key needed.
-
-Method priority:
-  1. ocrmac (pip3 install ocrmac)
-  2. PyObjC Vision (built into macOS Python / brew python3)
-  3. Swift CLI one-liner (always available on macOS, zero install)
-  4. Tesseract (brew install tesseract)
 """
 import sys
 import os
@@ -17,7 +11,6 @@ import subprocess
 import tempfile
 
 def ocr_with_ocrmac(image_path):
-    """pip3 install ocrmac"""
     try:
         from ocrmac import ocrmac as _ocrmac
         anns = _ocrmac.OCR(image_path, recognition_level='accurate',
@@ -30,26 +23,23 @@ def ocr_with_ocrmac(image_path):
         return None
 
 def ocr_with_pyobjc(image_path):
-    """Uses PyObjC Vision — available in system Python or brew python3."""
     try:
-        # Lazy imports so we don't crash on non-mac or missing pyobjc
-        from Foundation import NSURL  # noqa
-        import Vision                  # noqa
+        from Foundation import NSURL
+        import Vision
 
         abs_path = os.path.abspath(image_path)
         url = NSURL.fileURLWithPath_(abs_path)
 
         req = Vision.VNRecognizeTextRequest.alloc().init()
-        req.setRecognitionLevel_(1)          # 1 = accurate
+        req.setRecognitionLevel_(1)
         req.setUsesLanguageCorrection_(True)
 
         handler = Vision.VNImageRequestHandler.alloc().initWithURL_options_(url, {})
-        success, err = handler.performRequests_error_([req], None)
+        handler.performRequests_error_([req], None)
 
         results = req.results()
         if not results:
             return ''
-
         lines = []
         for obs in results:
             cands = obs.topCandidates_(1)
@@ -59,64 +49,138 @@ def ocr_with_pyobjc(image_path):
     except Exception:
         return None
 
-SWIFT_SCRIPT = r"""
+# Use osascript (AppleScript/JXA) to call Vision via Objective-C bridge.
+# This works on EVERY Mac with CLT — no python packages needed.
+OBJC_SCRIPT = r"""
+ObjC.import('Vision');
+ObjC.import('AppKit');
+ObjC.import('Foundation');
+
+var imagePath = $.NSString.alloc.initWithUTF8String(args[0]);
+var imageURL = $.NSURL.fileURLWithPath(imagePath);
+var image = $.NSImage.alloc.initWithContentsOfURL(imageURL);
+
+if (!image.isValid) {
+    console.log(JSON.stringify({error: 'Could not load image: ' + args[0]}));
+    $.exit(1);
+}
+
+var cgImageRef = image.CGImageForProposedRectContextHints(null, null, null);
+var handler = $.VNImageRequestHandler.alloc.initWithCGImageOptions(cgImageRef, {});
+var request = $.VNRecognizeTextRequest.alloc.init;
+request.recognitionLevel = 1; // accurate
+request.usesLanguageCorrection = true;
+
+var reqArray = $.NSArray.arrayWithObject(request);
+var error = $();
+handler.performRequestsError(reqArray, error);
+
+var results = request.results;
+var lines = [];
+for (var i = 0; i < results.count; i++) {
+    var obs = results.objectAtIndex(i);
+    var candidates = obs.topCandidatesCount(1);
+    if (candidates.count > 0) {
+        lines.push(ObjC.unwrap(candidates.objectAtIndex(0).string));
+    }
+}
+console.log(JSON.stringify({text: lines.join('\n')}));
+"""
+
+def ocr_with_osascript(image_path):
+    """
+    Uses osascript with JXA (JavaScript for Automation) + ObjC bridge.
+    Works on every Mac — osascript is always available, no installs needed.
+    """
+    try:
+        fd, js_path = tempfile.mkstemp(suffix='.js')
+        try:
+            with os.fdopen(fd, 'w') as f:
+                f.write(OBJC_SCRIPT)
+            result = subprocess.run(
+                ['osascript', '-l', 'JavaScript', js_path,
+                 os.path.abspath(image_path)],
+                capture_output=True, text=True, timeout=30
+            )
+            out = result.stdout.strip()
+            if out:
+                # osascript may print extra lines; find the JSON
+                for line in reversed(out.split('\n')):
+                    line = line.strip()
+                    if line.startswith('{'):
+                        data = json.loads(line)
+                        if 'text' in data:
+                            return data['text']
+                        if 'error' in data:
+                            return None
+        finally:
+            try:
+                os.unlink(js_path)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return None
+
+def ocr_with_swift(image_path):
+    """
+    Swift Vision — requires swift CLI (Xcode CLT).
+    Note: first run may be slow due to swift compilation cache warm-up.
+    """
+    swift_src = r"""
 import Vision
 import AppKit
 
 let path = CommandLine.arguments[1]
 guard let img = NSImage(contentsOfFile: path),
       let cgImg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-    print("ERROR: could not load image")
+    print("{\"error\": \"could not load image\"}")
     exit(1)
 }
-
 let req = VNRecognizeTextRequest()
 req.recognitionLevel = .accurate
 req.usesLanguageCorrection = true
-
 let handler = VNImageRequestHandler(cgImage: cgImg, options: [:])
 try? handler.perform([req])
-
 let lines = (req.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-print(lines.joined(separator: "\n"))
+let escaped = lines.joined(separator: "\n")
+    .replacingOccurrences(of: "\\", with: "\\\\")
+    .replacingOccurrences(of: "\"", with: "\\\"")
+    .replacingOccurrences(of: "\n", with: "\\n")
+print("{\"text\": \"\(escaped)\"}")
 """
-
-def ocr_with_swift(image_path):
-    """
-    Writes a tiny Swift script and runs it with `swift -`.
-    Swift is pre-installed on every Mac with Xcode or Command Line Tools.
-    No pip, no brew required.
-    """
     try:
-        # Write Swift source to a temp file
         fd, swift_path = tempfile.mkstemp(suffix='.swift')
         try:
             with os.fdopen(fd, 'w') as f:
-                f.write(SWIFT_SCRIPT)
-
+                f.write(swift_src)
             result = subprocess.run(
                 ['swift', swift_path, os.path.abspath(image_path)],
-                capture_output=True, text=True, timeout=30
+                capture_output=True, text=True, timeout=60
             )
             out = result.stdout.strip()
-            if result.returncode == 0 and out and not out.startswith('ERROR:'):
-                return out
+            if result.returncode == 0 and out:
+                for line in reversed(out.split('\n')):
+                    line = line.strip()
+                    if line.startswith('{'):
+                        data = json.loads(line)
+                        if 'text' in data:
+                            return data['text']
         finally:
             try:
                 os.unlink(swift_path)
             except Exception:
                 pass
     except FileNotFoundError:
-        pass  # swift not found
+        pass
     except Exception:
         pass
     return None
 
 def ocr_with_tesseract(image_path):
-    """brew install tesseract"""
     try:
         out_base = tempfile.mktemp()
-        result = subprocess.run(
+        subprocess.run(
             ['tesseract', os.path.abspath(image_path), out_base, '-l', 'eng', '--psm', '3'],
             capture_output=True, timeout=30
         )
@@ -151,6 +215,9 @@ if __name__ == '__main__':
         text = ocr_with_pyobjc(image_path)
 
     if text is None:
+        text = ocr_with_osascript(image_path)
+
+    if text is None:
         text = ocr_with_swift(image_path)
 
     if text is None:
@@ -159,17 +226,16 @@ if __name__ == '__main__':
     if text is None:
         print(json.dumps({
             'error': (
-                'OCR failed. AcePrep tried 4 methods:\n\n'
-                '• ocrmac (not installed)\n'
-                '• PyObjC Vision (not available)\n'
-                '• Swift Vision (swift not found — install Xcode Command Line Tools)\n'
-                '• Tesseract (not installed)\n\n'
-                'Quickest fix — install Xcode CLT (free, no account):\n'
-                '  xcode-select --install\n\n'
-                'Or install ocrmac:\n'
+                'OCR failed — all methods tried:\n\n'
+                '• ocrmac: not installed\n'
+                '• PyObjC Vision: not available\n'
+                '• osascript/JXA: failed\n'
+                '• swift: failed or not found\n'
+                '• tesseract: not installed\n\n'
+                'Run this in Terminal to fix instantly:\n'
                 '  pip3 install ocrmac\n\n'
-                'Or install Tesseract:\n'
-                '  brew install tesseract'
+                'No pip3? Install it:\n'
+                '  curl https://bootstrap.pypa.io/get-pip.py | python3'
             )
         }))
         sys.exit(1)

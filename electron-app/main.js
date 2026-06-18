@@ -506,15 +506,83 @@ ipcMain.handle('ocr-screenshot', async (_, { imageBase64 }) => {
   }
 
   cleanup();
+
+  // ── Zero-install fallback: osascript JXA with ObjC Vision bridge ────────────
+  // osascript is always present on macOS — no python, no brew, no pip needed
+  const { execFile: execFileSync2 } = require('child_process');
+  const osCLT = path.join(os.tmpdir(), `aceprep_jxa_${Date.now()}.js`);
+  const absImg = tmpImg.replace(/'/g, "\\'"); // already cleaned up, use original path var
+
+  // Rewrite tmpImg — it was cleaned up above, so write a fresh copy
+  let freshTmp = null;
+  try {
+    freshTmp = path.join(os.tmpdir(), `aceprep_ocr2_${Date.now()}.png`);
+    fs.writeFileSync(freshTmp, Buffer.from(imageBase64, 'base64'));
+  } catch {}
+
+  if (freshTmp && fs.existsSync(freshTmp)) {
+    const jxaSrc = `
+ObjC.import('Vision');
+ObjC.import('AppKit');
+ObjC.import('Foundation');
+var imgPath = $.NSString.alloc.initWithUTF8String(args[0]);
+var imgURL  = $.NSURL.fileURLWithPath(imgPath);
+var nsImg   = $.NSImage.alloc.initWithContentsOfURL(imgURL);
+if (!nsImg.isValid) { console.log(JSON.stringify({error:'bad image'})); $.exit(1); }
+var cgRef   = nsImg.CGImageForProposedRectContextHints(null, null, null);
+var handler = $.VNImageRequestHandler.alloc.initWithCGImageOptions(cgRef, {});
+var req     = $.VNRecognizeTextRequest.alloc.init;
+req.recognitionLevel = 1;
+req.usesLanguageCorrection = true;
+handler.performRequestsError($.NSArray.arrayWithObject(req), $());
+var results = req.results;
+var lines = [];
+for (var i = 0; i < results.count; i++) {
+  var cands = results.objectAtIndex(i).topCandidatesCount(1);
+  if (cands.count > 0) lines.push(ObjC.unwrap(cands.objectAtIndex(0).string));
+}
+console.log(JSON.stringify({text: lines.join('\\n')}));
+`;
+    try {
+      fs.writeFileSync(osCLT, jxaSrc);
+    } catch {}
+
+    const ocrResult = await new Promise((resolve) => {
+      execFileSync2('osascript', ['-l', 'JavaScript', osCLT, freshTmp],
+        { timeout: 30000, maxBuffer: 2 * 1024 * 1024 },
+        (err, stdout, stderr) => {
+          try { fs.unlinkSync(osCLT); } catch {}
+          try { fs.unlinkSync(freshTmp); } catch {}
+          const out = (stdout || '').trim();
+          // osascript may prepend lines; find the JSON object
+          for (const line of out.split('\n').reverse()) {
+            const l = line.trim();
+            if (l.startsWith('{')) {
+              try { resolve(JSON.parse(l)); return; } catch {}
+            }
+          }
+          resolve({ _err: stderr || (err ? err.message : 'no output') });
+        });
+    });
+
+    if (ocrResult && !ocrResult._err) {
+      if (ocrResult.error) return { error: ocrResult.error };
+      return { text: ocrResult.text || '' };
+    }
+    // osascript also failed — fall through to final error
+    lastErr += '\nosascript: ' + (ocrResult._err || '').slice(0, 200);
+  }
+
   return {
     error:
-      'python3 not found on this system.\n\n' +
-      'Quickest fix — install Xcode Command Line Tools (free):\n' +
-      '  xcode-select --install\n\n' +
-      'This also unlocks the Swift OCR engine (zero extra installs).\n\n' +
-      'Or install Python + ocrmac:\n' +
-      '  brew install python && pip3 install ocrmac\n\n' +
-      'Last error: ' + lastErr
+      'OCR could not run.\n\n' +
+      'Easiest fix (no account needed):\n' +
+      '  pip3 install ocrmac\n\n' +
+      'No pip3? Run:\n' +
+      '  curl https://bootstrap.pypa.io/get-pip.py | python3\n\n' +
+      'Or install Tesseract:\n' +
+      '  brew install tesseract\n\n' +
+      'Debug: ' + lastErr.slice(0, 300)
   };
 });
 
