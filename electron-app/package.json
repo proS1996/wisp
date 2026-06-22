@@ -1,10 +1,10 @@
 {
   "name": "aceprep-ai",
   "version": "1.0.0",
-  "description": "AcePrep AI — Free open-source interview assistant powered by Google Gemini",
+  "description": "AcePrep AI — Invisible interview assistant powered by Google Gemini",
   "main": "main.js",
   "author": "proS1996",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev"
