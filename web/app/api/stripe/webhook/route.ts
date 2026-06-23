@@ -1,8 +1,8 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe";
-import { supabase, getUserByStripeCustomerId } from "@/lib/supabase";
+import { getStripe } from "@/lib/stripe";
+import { getSupabase, getUserByStripeCustomerId } from "@/lib/supabase";
 import Stripe from "stripe";
 
 export async function POST(req: NextRequest) {
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(
+    event = getStripe().webhooks.constructEvent(
       body,
       signature,
       process.env.STRIPE_WEBHOOK_SECRET!
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
       if (!user) break;
 
       const isActive = sub.status === "active" || sub.status === "trialing";
-      await supabase
+      await getSupabase()
         .from("users")
         .update({
           subscription_status: isActive ? "pro" : "free",
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     case "customer.subscription.deleted": {
       const sub = event.data.object as Stripe.Subscription;
       const customerId = sub.customer as string;
-      await supabase
+      await getSupabase()
         .from("users")
         .update({
           subscription_status: "cancelled",
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
     case "invoice.payment_failed": {
       const invoice = event.data.object as Stripe.Invoice;
       const customerId = invoice.customer as string;
-      await supabase
+      await getSupabase()
         .from("users")
         .update({ subscription_status: "free" })
         .eq("stripe_customer_id", customerId);

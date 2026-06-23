@@ -1,8 +1,19 @@
 import Stripe from "stripe";
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2025-02-24.acacia",
-});
+// ── Lazy client (never initializes during build) ──────────────────────────────
+
+let _stripe: Stripe | null = null;
+
+export function getStripe(): Stripe {
+  if (!_stripe) {
+    _stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+      apiVersion: "2025-02-24.acacia",
+    });
+  }
+  return _stripe;
+}
+
+// ── Plans ─────────────────────────────────────────────────────────────────────
 
 export const PLANS = {
   free: {
@@ -19,8 +30,7 @@ export const PLANS = {
   pro_monthly: {
     name: "Pro",
     price: 9,
-    stripePriceId: process.env.STRIPE_PRO_MONTHLY_PRICE_ID!,
-    analyses_per_day: -1, // unlimited
+    analyses_per_day: -1,
     features: [
       "Unlimited analyses",
       "All 6 prompt presets",
@@ -34,7 +44,6 @@ export const PLANS = {
   pro_annual: {
     name: "Pro (Annual)",
     price: 79,
-    stripePriceId: process.env.STRIPE_PRO_ANNUAL_PRICE_ID!,
     analyses_per_day: -1,
     features: [
       "Everything in Pro Monthly",
