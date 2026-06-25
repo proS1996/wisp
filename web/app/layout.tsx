@@ -15,8 +15,20 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+
+  // During build, key may not be present — render without Clerk to allow static pages to prerender.
+  // At runtime in production, the key is always embedded in the bundle from Vercel env vars.
+  if (!publishableKey) {
+    return (
+      <html lang="en">
+        <body>{children}</body>
+      </html>
+    );
+  }
+
   return (
-    <ClerkProvider>
+    <ClerkProvider publishableKey={publishableKey}>
       <html lang="en">
         <body>{children}</body>
       </html>
