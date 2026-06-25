@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { getOrCreateUser, getTodayUsage } from "@/lib/supabase";
+import { getOrCreateUser, getTodayUsage, type UserRow } from "@/lib/supabase";
 
 const FREE_DAILY_LIMIT = 5;
 
@@ -14,7 +14,7 @@ export async function GET() {
   if (!clerkUser) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   const email = clerkUser.emailAddresses[0]?.emailAddress ?? "";
-  const user = await getOrCreateUser(userId, email);
+  const user: UserRow = await getOrCreateUser(userId, email);
   const usage = await getTodayUsage(user.id);
 
   return NextResponse.json({

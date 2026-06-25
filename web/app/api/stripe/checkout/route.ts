@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { getStripe } from "@/lib/stripe";
-import { getOrCreateUser, getSupabase } from "@/lib/supabase";
+import { getOrCreateUser, getSupabase, type UserRow } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   if (!clerkUser) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   const email = clerkUser.emailAddresses[0]?.emailAddress ?? "";
-  const user = await getOrCreateUser(userId, email);
+  const user: UserRow = await getOrCreateUser(userId, email);
 
   const { priceId, plan } = await req.json();
 
