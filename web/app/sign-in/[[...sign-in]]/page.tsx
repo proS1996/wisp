@@ -6,7 +6,7 @@ export default function SignInPage() {
       <SignIn
         appearance={{
           variables: {
-            colorPrimary: "#22c55e",
+            colorPrimary: "#8b5cf6",
             colorBackground: "#111118",
             colorText: "#e2e8f0",
             colorInputBackground: "#1e1e2e",

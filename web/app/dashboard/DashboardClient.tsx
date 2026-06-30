@@ -174,9 +174,13 @@ export default function DashboardClient() {
       {/* Header */}
       <header className="border-b border-[#1e1e2e] px-6 h-14 flex items-center justify-between sticky top-0 z-40 bg-[#0a0a0f]/95 backdrop-blur-sm">
         <div className="flex items-center gap-4">
-          <Link href="/" className="text-[#22c55e] font-bold">AcePrep AI</Link>
+          <Link href="/" className="flex items-center gap-2 font-bold">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-mark.svg" alt="Wisp" width={24} height={24} className="select-none" />
+            <span className="tracking-tight">Wisp</span>
+          </Link>
           {isPro && (
-            <span className="text-xs bg-[#22c55e]/10 text-[#22c55e] px-2 py-0.5 rounded-full border border-[#22c55e]/20 font-semibold">PRO</span>
+            <span className="text-xs bg-[#8b5cf6]/10 text-[#8b5cf6] px-2 py-0.5 rounded-full border border-[#8b5cf6]/20 font-semibold">PRO</span>
           )}
         </div>
         <div className="flex items-center gap-4">
@@ -185,7 +189,7 @@ export default function DashboardClient() {
             <div className="hidden sm:flex items-center gap-2 text-xs text-[#64748b]">
               <div className="w-20 h-1.5 bg-[#1e1e2e] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#22c55e] transition-all"
+                  className="h-full bg-[#8b5cf6] transition-all"
                   style={{ width: `${Math.min(100, (usage.usage / usage.limit) * 100)}%` }}
                 />
               </div>
@@ -197,7 +201,7 @@ export default function DashboardClient() {
               Manage billing
             </button>
           ) : (
-            <Link href="/pricing" className="text-xs bg-[#22c55e] text-[#0a0a0f] px-3 py-1.5 rounded-lg font-bold hover:bg-[#16a34a] transition-colors">
+            <Link href="/pricing" className="text-xs bg-[#8b5cf6] text-[#0a0a0f] px-3 py-1.5 rounded-lg font-bold hover:bg-[#7c3aed] transition-colors">
               Upgrade Pro
             </Link>
           )}
@@ -207,7 +211,7 @@ export default function DashboardClient() {
 
       {/* Upgrade banner */}
       {justUpgraded && (
-        <div className="bg-[#22c55e]/10 border-b border-[#22c55e]/20 px-6 py-3 text-center text-sm text-[#22c55e] font-medium">
+        <div className="bg-[#8b5cf6]/10 border-b border-[#8b5cf6]/20 px-6 py-3 text-center text-sm text-[#8b5cf6] font-medium">
           🎉 Welcome to Pro! Unlimited analyses, history, and all presets are now active.
         </div>
       )}
@@ -222,11 +226,11 @@ export default function DashboardClient() {
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="AIza..."
-              className="w-full bg-[#111118] border border-[#1e1e2e] rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-[#22c55e]/40 transition-colors font-mono"
+              className="w-full bg-[#111118] border border-[#1e1e2e] rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-[#8b5cf6]/40 transition-colors font-mono"
             />
             <p className="text-xs text-[#475569] mt-1">
               Free at{" "}
-              <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-[#22c55e] hover:underline">
+              <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-[#8b5cf6] hover:underline">
                 aistudio.google.com
               </a>
               {" "}— stored locally, never sent to our servers
@@ -240,7 +244,7 @@ export default function DashboardClient() {
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="w-full bg-[#111118] border border-[#1e1e2e] rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#22c55e]/40"
+                className="w-full bg-[#111118] border border-[#1e1e2e] rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#8b5cf6]/40"
               >
                 {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
               </select>
@@ -250,7 +254,7 @@ export default function DashboardClient() {
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value)}
-                className="w-full bg-[#111118] border border-[#1e1e2e] rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#22c55e]/40"
+                className="w-full bg-[#111118] border border-[#1e1e2e] rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#8b5cf6]/40"
               >
                 {MODES.map((m) => (
                   <option key={m.id} value={m.id} disabled={m.proOnly && !isPro}>
@@ -267,7 +271,7 @@ export default function DashboardClient() {
             <select
               value={model}
               onChange={(e) => setModel(e.target.value)}
-              className="w-full bg-[#111118] border border-[#1e1e2e] rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#22c55e]/40"
+              className="w-full bg-[#111118] border border-[#1e1e2e] rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#8b5cf6]/40"
             >
               {MODELS.map((m) => <option key={m}>{m}</option>)}
             </select>
@@ -282,7 +286,7 @@ export default function DashboardClient() {
                   onClick={() => setActiveTab(tab as "text" | "screenshot")}
                   className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors capitalize ${
                     activeTab === tab
-                      ? "bg-[#22c55e]/10 text-[#22c55e] border border-[#22c55e]/20"
+                      ? "bg-[#8b5cf6]/10 text-[#8b5cf6] border border-[#8b5cf6]/20"
                       : "text-[#64748b] hover:text-[#e2e8f0]"
                   }`}
                 >
@@ -298,13 +302,13 @@ export default function DashboardClient() {
                 onPaste={handlePaste}
                 placeholder="Paste the problem statement here... or paste a screenshot (Ctrl+V)"
                 rows={8}
-                className="w-full bg-[#111118] border border-[#1e1e2e] rounded-lg px-4 py-3 text-sm resize-none focus:outline-none focus:border-[#22c55e]/40 font-mono leading-relaxed"
+                className="w-full bg-[#111118] border border-[#1e1e2e] rounded-lg px-4 py-3 text-sm resize-none focus:outline-none focus:border-[#8b5cf6]/40 font-mono leading-relaxed"
               />
             ) : (
               <div
                 onClick={() => fileRef.current?.click()}
                 onPaste={handlePaste}
-                className="border-2 border-dashed border-[#1e1e2e] rounded-lg p-8 text-center cursor-pointer hover:border-[#22c55e]/30 transition-colors"
+                className="border-2 border-dashed border-[#1e1e2e] rounded-lg p-8 text-center cursor-pointer hover:border-[#8b5cf6]/30 transition-colors"
               >
                 {imagePreview ? (
                   <div className="space-y-3">
@@ -329,7 +333,7 @@ export default function DashboardClient() {
             <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-3 text-sm text-red-400">
               {error}
               {error.includes("Upgrade to Pro") && (
-                <Link href="/pricing" className="ml-2 text-[#22c55e] hover:underline font-semibold">
+                <Link href="/pricing" className="ml-2 text-[#8b5cf6] hover:underline font-semibold">
                   Upgrade →
                 </Link>
               )}
@@ -339,7 +343,7 @@ export default function DashboardClient() {
           <button
             onClick={analyze}
             disabled={loading}
-            className="w-full bg-[#22c55e] text-[#0a0a0f] py-3.5 rounded-xl font-bold text-base hover:bg-[#16a34a] transition-all disabled:opacity-60 glow"
+            className="w-full bg-[#8b5cf6] text-[#0a0a0f] py-3.5 rounded-xl font-bold text-base hover:bg-[#7c3aed] transition-all disabled:opacity-60 glow"
           >
             {loading ? (
               <span className="flex items-center justify-center gap-2">
@@ -372,10 +376,10 @@ export default function DashboardClient() {
                       <button
                         key={item.id}
                         onClick={() => setSolution(item.solution)}
-                        className="w-full text-left bg-[#111118] border border-[#1e1e2e] rounded-lg px-3 py-2 text-xs hover:border-[#22c55e]/30 transition-colors"
+                        className="w-full text-left bg-[#111118] border border-[#1e1e2e] rounded-lg px-3 py-2 text-xs hover:border-[#8b5cf6]/30 transition-colors"
                       >
                         <div className="flex items-center justify-between mb-1">
-                          <span className="text-[#22c55e] font-mono">{item.language} · {item.mode}</span>
+                          <span className="text-[#8b5cf6] font-mono">{item.language} · {item.mode}</span>
                           <span className="text-[#475569]">{new Date(item.created_at).toLocaleDateString()}</span>
                         </div>
                         <div className="text-[#64748b] truncate">{item.problem_text || "(screenshot)"}</div>
@@ -396,7 +400,7 @@ export default function DashboardClient() {
               {solution && (
                 <button
                   onClick={() => navigator.clipboard.writeText(solution)}
-                  className="text-xs text-[#64748b] hover:text-[#22c55e] transition-colors"
+                  className="text-xs text-[#64748b] hover:text-[#8b5cf6] transition-colors"
                 >
                   Copy
                 </button>
@@ -405,7 +409,7 @@ export default function DashboardClient() {
             <div className="p-5">
               {loading ? (
                 <div className="flex flex-col items-center justify-center py-20 gap-3">
-                  <svg className="animate-spin w-8 h-8 text-[#22c55e]" fill="none" viewBox="0 0 24 24">
+                  <svg className="animate-spin w-8 h-8 text-[#8b5cf6]" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                   </svg>

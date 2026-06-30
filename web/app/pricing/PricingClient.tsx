@@ -40,7 +40,11 @@ export default function PricingClient() {
       {/* Nav */}
       <nav className="border-b border-[#1e1e2e] py-4 px-6">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/" className="text-[#22c55e] font-bold text-xl">AcePrep AI</Link>
+          <Link href="/" className="flex items-center gap-2 font-extrabold text-xl tracking-tight">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-mark.svg" alt="Wisp" width={28} height={28} className="select-none" />
+            <span>Wisp</span>
+          </Link>
           <Link href="/dashboard" className="text-sm text-[#64748b] hover:text-[#e2e8f0]">Dashboard →</Link>
         </div>
       </nav>
@@ -54,12 +58,12 @@ export default function PricingClient() {
           <span className={`text-sm ${!annual ? "text-[#e2e8f0]" : "text-[#64748b]"}`}>Monthly</span>
           <button
             onClick={() => setAnnual(!annual)}
-            className={`relative w-14 h-7 rounded-full transition-colors ${annual ? "bg-[#22c55e]" : "bg-[#1e1e2e]"}`}
+            className={`relative w-14 h-7 rounded-full transition-colors ${annual ? "bg-[#8b5cf6]" : "bg-[#1e1e2e]"}`}
           >
             <div className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-all ${annual ? "left-8" : "left-1"}`} />
           </button>
           <span className={`text-sm ${annual ? "text-[#e2e8f0]" : "text-[#64748b]"}`}>
-            Annual <span className="text-[#22c55e] text-xs font-semibold ml-1">Save 27%</span>
+            Annual <span className="text-[#8b5cf6] text-xs font-semibold ml-1">Save 27%</span>
           </span>
         </div>
 
@@ -72,7 +76,7 @@ export default function PricingClient() {
             <ul className="space-y-3 mb-8 text-sm">
               {FREE_FEATURES.map((f) => (
                 <li key={f} className="flex items-center gap-3 text-[#94a3b8]">
-                  <span className="text-[#22c55e] shrink-0">✓</span>{f}
+                  <span className="text-[#8b5cf6] shrink-0">✓</span>{f}
                 </li>
               ))}
               {FREE_NOT.map((f) => (
@@ -83,18 +87,18 @@ export default function PricingClient() {
             </ul>
             <Link
               href="/sign-up"
-              className="block w-full text-center border border-[#1e1e2e] py-3 rounded-xl font-semibold hover:border-[#22c55e]/40 transition-colors"
+              className="block w-full text-center border border-[#1e1e2e] py-3 rounded-xl font-semibold hover:border-[#8b5cf6]/40 transition-colors"
             >
               Get started free
             </Link>
           </div>
 
           {/* Pro */}
-          <div className="bg-[#0a0a0f] border-2 border-[#22c55e]/40 rounded-2xl p-8 relative">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#22c55e] text-[#0a0a0f] text-xs font-bold px-4 py-1.5 rounded-full">
+          <div className="bg-[#0a0a0f] border-2 border-[#8b5cf6]/40 rounded-2xl p-8 relative">
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#8b5cf6] text-[#0a0a0f] text-xs font-bold px-4 py-1.5 rounded-full">
               MOST POPULAR
             </div>
-            <div className="text-sm text-[#22c55e] mb-2">PRO</div>
+            <div className="text-sm text-[#8b5cf6] mb-2">PRO</div>
             <div className="text-4xl font-extrabold mb-1">
               {annual ? "$6.58" : "$9"}
               <span className="text-lg font-normal text-[#64748b]">/mo</span>
@@ -105,14 +109,14 @@ export default function PricingClient() {
             <ul className="space-y-3 mb-8 text-sm">
               {PRO_FEATURES.map((f) => (
                 <li key={f} className="flex items-center gap-3 text-[#94a3b8]">
-                  <span className="text-[#22c55e] shrink-0">✓</span>{f}
+                  <span className="text-[#8b5cf6] shrink-0">✓</span>{f}
                 </li>
               ))}
             </ul>
             <button
               onClick={() => handleUpgrade(annual ? "annual" : "monthly")}
               disabled={loading !== null}
-              className="w-full bg-[#22c55e] text-[#0a0a0f] py-3 rounded-xl font-bold hover:bg-[#16a34a] transition-colors glow disabled:opacity-60"
+              className="w-full bg-[#8b5cf6] text-[#0a0a0f] py-3 rounded-xl font-bold hover:bg-[#7c3aed] transition-colors glow disabled:opacity-60"
             >
               {loading ? "Redirecting..." : `Upgrade to Pro ${annual ? "— $79/yr" : "— $9/mo"}`}
             </button>
@@ -166,7 +170,7 @@ const PRO_FEATURES = [
 const FAQ = [
   {
     q: "Do I need a Gemini API key?",
-    a: "Yes — you bring your own free Google Gemini API key from aistudio.google.com. This keeps your costs at zero and your data private. AcePrep never touches your API key except to make requests from your browser.",
+    a: "Yes — you bring your own free Google Gemini API key from aistudio.google.com. This keeps your costs at zero and your data private. Wisp never touches your API key except to make requests from your browser.",
   },
   {
     q: "How is this invisible to interviewers?",
