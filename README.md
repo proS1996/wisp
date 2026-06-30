@@ -36,7 +36,7 @@ Wisp is a **transparent desktop overlay + web app** that sits invisibly over you
 | Cloud sync | — | ✓ |
 | Price | $0 | $9/mo or $79/yr |
 
-→ [aceprep.ai/pricing](https://aceprep.ai/pricing)
+→ [wisp.ai/pricing](https://wisp.ai/pricing)
 
 ---
 

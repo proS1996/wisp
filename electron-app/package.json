@@ -1,5 +1,5 @@
 {
-  "name": "aceprep-ai",
+  "name": "wisp",
   "version": "1.0.0",
   "description": "Wisp — Invisible interview assistant powered by Google Gemini",
   "main": "main.js",

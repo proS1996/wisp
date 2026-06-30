@@ -186,6 +186,6 @@ const FAQ = [
   },
   {
     q: "Is there a student discount?",
-    a: "The annual plan at $79/year works out to $6.58/month — already a great student price. Email us at support@aceprep.ai with your .edu address and we'll apply an additional discount.",
+    a: "The annual plan at $79/year works out to $6.58/month — already a great student price. Email us at support@wisp.ai with your .edu address and we'll apply an additional discount.",
   },
 ];

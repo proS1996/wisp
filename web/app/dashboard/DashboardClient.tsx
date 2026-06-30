@@ -61,12 +61,12 @@ export default function DashboardClient() {
 
   // Load API key from localStorage
   useEffect(() => {
-    const saved = localStorage.getItem("aceprep_api_key");
+    const saved = localStorage.getItem("wisp_api_key");
     if (saved) setApiKey(saved);
   }, []);
 
   useEffect(() => {
-    if (apiKey) localStorage.setItem("aceprep_api_key", apiKey);
+    if (apiKey) localStorage.setItem("wisp_api_key", apiKey);
   }, [apiKey]);
 
   // Fetch usage on mount

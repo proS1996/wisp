@@ -444,7 +444,7 @@ ipcMain.handle('ocr-screenshot', async (_, { imageBase64 }) => {
   const { execFile } = require('child_process');
 
   // Write the base64 PNG to a temp file
-  const tmpImg = path.join(os.tmpdir(), `aceprep_ocr_${Date.now()}.png`);
+  const tmpImg = path.join(os.tmpdir(), `wisp_ocr_${Date.now()}.png`);
   try {
     fs.writeFileSync(tmpImg, Buffer.from(imageBase64, 'base64'));
   } catch (e) {
@@ -510,13 +510,13 @@ ipcMain.handle('ocr-screenshot', async (_, { imageBase64 }) => {
   // ── Zero-install fallback: osascript JXA with ObjC Vision bridge ────────────
   // osascript is always present on macOS — no python, no brew, no pip needed
   const { execFile: execFileSync2 } = require('child_process');
-  const osCLT = path.join(os.tmpdir(), `aceprep_jxa_${Date.now()}.js`);
+  const osCLT = path.join(os.tmpdir(), `wisp_jxa_${Date.now()}.js`);
   const absImg = tmpImg.replace(/'/g, "\\'"); // already cleaned up, use original path var
 
   // Rewrite tmpImg — it was cleaned up above, so write a fresh copy
   let freshTmp = null;
   try {
-    freshTmp = path.join(os.tmpdir(), `aceprep_ocr2_${Date.now()}.png`);
+    freshTmp = path.join(os.tmpdir(), `wisp_ocr2_${Date.now()}.png`);
     fs.writeFileSync(freshTmp, Buffer.from(imageBase64, 'base64'));
   } catch {}
 
@@ -663,7 +663,7 @@ ipcMain.handle('local-transcribe', async (_, { audioBase64, mimeType }) => {
 
   // ── Paths ─────────────────────────────────────────────────────────────────
   const ext      = (mimeType || 'audio/webm').split(';')[0].split('/')[1] || 'webm';
-  const tmpAudio = path.join(os.tmpdir(), `aceprep_voice_${Date.now()}.${ext}`);
+  const tmpAudio = path.join(os.tmpdir(), `wisp_voice_${Date.now()}.${ext}`);
   const tmpWav   = tmpAudio.replace(`.${ext}`, '_16k.wav');
   const modelDir = path.join(os.homedir(), '.cache', 'whisper');
   const modelPath = path.join(modelDir, 'ggml-base.en.bin');
