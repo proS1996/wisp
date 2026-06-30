@@ -1,4 +1,4 @@
-# AcePrep AI — Launch Checklist
+# Wisp — Launch Checklist
 
 ## Stack
 - **Web app:** Next.js 15 (App Router) in `/web`
@@ -39,12 +39,12 @@
 2. **Create two products:**
 
    **Pro Monthly**
-   - Name: "AcePrep AI Pro"
+   - Name: "Wisp Pro"
    - Price: $9.00 / month recurring
    - Copy the Price ID → `STRIPE_PRO_MONTHLY_PRICE_ID`
 
    **Pro Annual**
-   - Name: "AcePrep AI Pro (Annual)"
+   - Name: "Wisp Pro (Annual)"
    - Price: $79.00 / year recurring
    - Copy the Price ID → `STRIPE_PRO_ANNUAL_PRICE_ID`
 

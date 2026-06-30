@@ -1,7 +1,7 @@
 {
-  "name": "aceprep-ai",
+  "name": "wisp",
   "version": "1.0.0",
-  "description": "AcePrep AI — Invisible interview assistant powered by Google Gemini",
+  "description": "Wisp — Invisible interview assistant powered by Google Gemini",
   "main": "main.js",
   "author": "proS1996",
   "license": "UNLICENSED",

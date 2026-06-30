@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -6,6 +7,7 @@ import {
   getTodayUsage,
   incrementUsage,
   saveAnalysis,
+  type UserRow,
 } from "@/lib/supabase";
 
 const FREE_DAILY_LIMIT = 5;
@@ -18,7 +20,7 @@ export async function POST(req: NextRequest) {
   if (!clerkUser) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   const email = clerkUser.emailAddresses[0]?.emailAddress ?? "";
-  const user = await getOrCreateUser(userId, email);
+  const user: UserRow = await getOrCreateUser(userId, email);
 
   // Enforce free tier limit
   if (user.subscription_status !== "pro") {

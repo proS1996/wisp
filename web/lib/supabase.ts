@@ -1,182 +1,142 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
-export type Database = {
-  public: {
-    Tables: {
-      users: {
-        Row: {
-          id: string;
-          clerk_user_id: string;
-          email: string;
-          stripe_customer_id: string | null;
-          subscription_status: "free" | "pro" | "cancelled";
-          subscription_id: string | null;
-          current_period_end: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          clerk_user_id: string;
-          email: string;
-          stripe_customer_id?: string | null;
-          subscription_status?: "free" | "pro" | "cancelled";
-          subscription_id?: string | null;
-          current_period_end?: string | null;
-        };
-        Update: {
-          clerk_user_id?: string;
-          email?: string;
-          stripe_customer_id?: string | null;
-          subscription_status?: "free" | "pro" | "cancelled";
-          subscription_id?: string | null;
-          current_period_end?: string | null;
-        };
-        Relationships: [];
-      };
-      daily_usage: {
-        Row: {
-          id: string;
-          user_id: string;
-          date: string;
-          analyses_count: number;
-          created_at: string;
-        };
-        Insert: {
-          user_id: string;
-          date: string;
-          analyses_count?: number;
-        };
-        Update: {
-          user_id?: string;
-          date?: string;
-          analyses_count?: number;
-        };
-        Relationships: [];
-      };
-      analyses: {
-        Row: {
-          id: string;
-          user_id: string;
-          problem_text: string | null;
-          solution: string;
-          language: string;
-          mode: string;
-          model: string | null;
-          created_at: string;
-        };
-        Insert: {
-          user_id: string;
-          problem_text?: string | null;
-          solution: string;
-          language: string;
-          mode: string;
-          model?: string | null;
-        };
-        Update: {
-          user_id?: string;
-          problem_text?: string | null;
-          solution?: string;
-          language?: string;
-          mode?: string;
-          model?: string | null;
-        };
-        Relationships: [];
-      };
-    };
-    Views: Record<string, never>;
-    Functions: {
-      increment_usage: {
-        Args: { p_user_id: string; p_date: string };
-        Returns: undefined;
-      };
-    };
-    Enums: Record<string, never>;
-    CompositeTypes: Record<string, never>;
-  };
+// ── Row types ────────────────────────────────────────────────────────────────
+
+export type UserRow = {
+  id: string;
+  clerk_user_id: string;
+  email: string;
+  stripe_customer_id: string | null;
+  subscription_status: "free" | "pro" | "cancelled";
+  subscription_id: string | null;
+  current_period_end: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
-let _supabase: ReturnType<typeof createClient<Database>> | null = null;
+export type DailyUsageRow = {
+  id: string;
+  user_id: string;
+  date: string;
+  analyses_count: number;
+  created_at: string;
+};
 
-export const supabase = new Proxy({} as ReturnType<typeof createClient<Database>>, {
-  get(_target, prop) {
-    if (!_supabase) {
-      _supabase = createClient<Database>(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!
-      );
-    }
-    return _supabase[prop as keyof typeof _supabase];
-  },
-});
+export type AnalysisRow = {
+  id: string;
+  user_id: string;
+  problem_text: string | null;
+  solution: string;
+  language: string;
+  mode: string;
+  model: string | null;
+  created_at: string;
+};
 
-type UserRow = Database["public"]["Tables"]["users"]["Row"];
+// ── Lazy client (never initializes during build) ──────────────────────────────
 
-export async function getOrCreateUser(clerkUserId: string, email: string): Promise<UserRow> {
-  const { data: existing } = await supabase
+let _client: SupabaseClient | null = null;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function db(): any {
+  if (!_client) {
+    _client = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+  }
+  return _client;
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+export async function getOrCreateUser(
+  clerkUserId: string,
+  email: string
+): Promise<UserRow> {
+  const { data: existing } = await db()
     .from("users")
     .select("*")
     .eq("clerk_user_id", clerkUserId)
     .single();
 
-  if (existing) return existing;
+  if (existing) return existing as UserRow;
 
-  const { data: created, error } = await supabase
+  const { data: created, error } = await db()
     .from("users")
     .insert({ clerk_user_id: clerkUserId, email, subscription_status: "free" })
     .select()
     .single();
 
-  if (error || !created) throw new Error(`Failed to create user: ${error?.message ?? "no data returned"}`);
-  return created;
+  if (error) throw new Error(`Failed to create user: ${error.message}`);
+  return created as UserRow;
 }
 
-export async function getUserByClerkId(clerkUserId: string) {
-  const { data } = await supabase
+export async function getUserByClerkId(
+  clerkUserId: string
+): Promise<UserRow | null> {
+  const { data } = await db()
     .from("users")
     .select("*")
     .eq("clerk_user_id", clerkUserId)
     .single();
-  return data;
+  return (data as UserRow) ?? null;
 }
 
-export async function getUserByStripeCustomerId(stripeCustomerId: string) {
-  const { data } = await supabase
+export async function getUserByStripeCustomerId(
+  stripeCustomerId: string
+): Promise<UserRow | null> {
+  const { data } = await db()
     .from("users")
     .select("*")
     .eq("stripe_customer_id", stripeCustomerId)
     .single();
-  return data;
+  return (data as UserRow) ?? null;
 }
 
 export async function getTodayUsage(userId: string): Promise<number> {
   const today = new Date().toISOString().split("T")[0];
-  const { data } = await supabase
+  const { data } = await db()
     .from("daily_usage")
     .select("analyses_count")
     .eq("user_id", userId)
     .eq("date", today)
     .single();
-  return data?.analyses_count ?? 0;
+  return (data as DailyUsageRow | null)?.analyses_count ?? 0;
 }
 
 export async function incrementUsage(userId: string): Promise<void> {
   const today = new Date().toISOString().split("T")[0];
-  await supabase.rpc("increment_usage", { p_user_id: userId, p_date: today });
+  await db().rpc("increment_usage", { p_user_id: userId, p_date: today });
 }
 
 export async function saveAnalysis(
   userId: string,
-  data: { problem_text?: string; solution: string; language: string; mode: string; model?: string }
-) {
-  await supabase.from("analyses").insert({ user_id: userId, ...data });
+  data: {
+    problem_text?: string;
+    solution: string;
+    language: string;
+    mode: string;
+    model?: string;
+  }
+): Promise<void> {
+  await db().from("analyses").insert({ user_id: userId, ...data });
 }
 
-export async function getAnalysisHistory(userId: string, limit = 20) {
-  const { data } = await supabase
+export async function getAnalysisHistory(
+  userId: string,
+  limit = 20
+): Promise<Pick<AnalysisRow, "id" | "problem_text" | "solution" | "language" | "mode" | "created_at">[]> {
+  const { data } = await db()
     .from("analyses")
     .select("id, problem_text, solution, language, mode, created_at")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(limit);
-  return data ?? [];
+  return (data ?? []) as Pick<AnalysisRow, "id" | "problem_text" | "solution" | "language" | "mode" | "created_at">[];
+}
+
+// Keep named export for direct use in webhook route
+export function getSupabase() {
+  return db();
 }

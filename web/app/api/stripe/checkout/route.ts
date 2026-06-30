@@ -1,8 +1,9 @@
 export const dynamic = "force-dynamic";
+
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe";
-import { getOrCreateUser, supabase } from "@/lib/supabase";
+import { getStripe } from "@/lib/stripe";
+import { getOrCreateUser, getSupabase, type UserRow } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
@@ -12,19 +13,19 @@ export async function POST(req: NextRequest) {
   if (!clerkUser) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   const email = clerkUser.emailAddresses[0]?.emailAddress ?? "";
-  const user = await getOrCreateUser(userId, email);
+  const user: UserRow = await getOrCreateUser(userId, email);
 
   const { priceId, plan } = await req.json();
 
   // Get or create Stripe customer
   let stripeCustomerId = user.stripe_customer_id;
   if (!stripeCustomerId) {
-    const customer = await stripe.customers.create({
+    const customer = await getStripe().customers.create({
       email,
       metadata: { clerk_user_id: userId },
     });
     stripeCustomerId = customer.id;
-    await supabase
+    await getSupabase()
       .from("users")
       .update({ stripe_customer_id: stripeCustomerId })
       .eq("clerk_user_id", userId);
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
-  const session = await stripe.checkout.sessions.create({
+  const session = await getStripe().checkout.sessions.create({
     customer: stripeCustomerId,
     mode: "subscription",
     payment_method_types: ["card"],

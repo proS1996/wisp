@@ -1,5 +1,7 @@
 import Stripe from "stripe";
 
+// ── Lazy client (never initializes during build) ──────────────────────────────
+
 let _stripe: Stripe | null = null;
 
 export function getStripe(): Stripe {
@@ -11,12 +13,7 @@ export function getStripe(): Stripe {
   return _stripe;
 }
 
-// Keep named export for backward compat — lazily initialized
-export const stripe = new Proxy({} as Stripe, {
-  get(_target, prop) {
-    return getStripe()[prop as keyof Stripe];
-  },
-});
+// ── Plans ─────────────────────────────────────────────────────────────────────
 
 export const PLANS = {
   free: {
@@ -33,8 +30,7 @@ export const PLANS = {
   pro_monthly: {
     name: "Pro",
     price: 9,
-    stripePriceId: process.env.STRIPE_PRO_MONTHLY_PRICE_ID!,
-    analyses_per_day: -1, // unlimited
+    analyses_per_day: -1,
     features: [
       "Unlimited analyses",
       "All 6 prompt presets",
@@ -48,7 +44,6 @@ export const PLANS = {
   pro_annual: {
     name: "Pro (Annual)",
     price: 79,
-    stripePriceId: process.env.STRIPE_PRO_ANNUAL_PRICE_ID!,
     analyses_per_day: -1,
     features: [
       "Everything in Pro Monthly",

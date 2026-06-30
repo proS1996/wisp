@@ -1,20 +1,22 @@
 <div align="center">
 
-# AcePrep AI
+<img src="brand/logo.svg" alt="Wisp" width="200" />
 
-**The invisible AI assistant that helps you ace coding interviews**
+### Unseen. Unbeatable.
+
+**The invisible AI co-pilot that helps you ace coding interviews**
 
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Web-lightgrey.svg)]()
-[![Status](https://img.shields.io/badge/status-live-brightgreen.svg)]()
-[![Pricing](https://img.shields.io/badge/pricing-free%20%2B%20pro%20%249%2Fmo-blue.svg)]()
+[![Status](https://img.shields.io/badge/status-live-8b5cf6.svg)]()
+[![Pricing](https://img.shields.io/badge/pricing-free%20%2B%20pro%20%249%2Fmo-8b5cf6.svg)]()
 
 </div>
 
 ---
 
-## What is AcePrep AI?
+## What is Wisp?
 
-AcePrep AI is a **transparent desktop overlay + web app** that sits invisibly over your screen during live coding interviews. Take a screenshot of any coding problem — get an instant FAANG-level solution, explanation, and complexity analysis. Completely undetectable by screen recorders.
+Wisp is a **transparent desktop overlay + web app** that sits invisibly over your screen during live coding interviews. Take a screenshot of any coding problem — get an instant FAANG-level solution, explanation, and complexity analysis. Completely undetectable by screen recorders.
 
 - **Invisible** — hidden from Zoom, Google Meet, and all screen recording software
 - **Instant** — solutions in seconds with full reasoning, not just code
@@ -34,7 +36,7 @@ AcePrep AI is a **transparent desktop overlay + web app** that sits invisibly ov
 | Cloud sync | — | ✓ |
 | Price | $0 | $9/mo or $79/yr |
 
-→ [aceprep.ai/pricing](https://aceprep.ai/pricing)
+→ [wisp.ai/pricing](https://wisp.ai/pricing)
 
 ---
 

@@ -1,0 +1,23 @@
+<svg width="210" height="64" viewBox="0 0 210 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="wispGrad" x1="48" y1="8" x2="16" y2="56" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#22d3ee"/>
+      <stop offset="0.55" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="wordGrad" x1="72" y1="20" x2="200" y2="44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#c4b5fd"/>
+    </linearGradient>
+    <filter id="wispBlur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.4"/>
+    </filter>
+  </defs>
+  <polyline points="12,17 21,49 32,28 43,49 52,17" fill="none" stroke="url(#wispGrad)"
+            stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#wispBlur)" opacity="0.45"/>
+  <polyline points="12,17 21,49 32,28 43,49 52,17" fill="none" stroke="url(#wispGrad)"
+            stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="54" cy="13" r="2.8" fill="#cffafe"/>
+  <text x="68" y="42" font-family="'Inter','Segoe UI',system-ui,sans-serif" font-size="34"
+        font-weight="800" letter-spacing="-1.2" fill="url(#wordGrad)">Wisp</text>
+</svg>

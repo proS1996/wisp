@@ -1,0 +1,177 @@
+{
+  ".claude/settings.local.json": {
+    "mtime": 1782832700.50917,
+    "ast_hash": "740af2a47e03065ba6a03804d6e49906",
+    "semantic_hash": ""
+  },
+  "electron-app/.claude/settings.local.json": {
+    "mtime": 1782190756.5354555,
+    "ast_hash": "21b48b359d10290e5a3a71484c46fe52",
+    "semantic_hash": ""
+  },
+  "electron-app/main.js": {
+    "mtime": 1782140522.1249201,
+    "ast_hash": "caa8b186a5fe16f47899b265628665b9",
+    "semantic_hash": ""
+  },
+  "electron-app/ocr_extract.py": {
+    "mtime": 1781754397.796394,
+    "ast_hash": "4825fddeacffd0a03f9868476e308924",
+    "semantic_hash": ""
+  },
+  "electron-app/package.json": {
+    "mtime": 1782190698.471062,
+    "ast_hash": "ed74ad79aed4331a42c44bb457f561a5",
+    "semantic_hash": ""
+  },
+  "electron-app/preload.js": {
+    "mtime": 1782140522.127455,
+    "ast_hash": "a435de56c1a3fd8ed53a57a6571a49a6",
+    "semantic_hash": ""
+  },
+  "web/app/api/analyze/route.ts": {
+    "mtime": 1782190698.4720354,
+    "ast_hash": "ac4a3bcd2a2d253706ee4d016d09d83e",
+    "semantic_hash": ""
+  },
+  "web/app/api/history/route.ts": {
+    "mtime": 1782190698.4722395,
+    "ast_hash": "57a5e28505c2eefb1d70656216ac0b3e",
+    "semantic_hash": ""
+  },
+  "web/app/api/stripe/checkout/route.ts": {
+    "mtime": 1782190698.4726024,
+    "ast_hash": "800f8b683d1d0d4c28abd988df5673d3",
+    "semantic_hash": ""
+  },
+  "web/app/api/stripe/portal/route.ts": {
+    "mtime": 1782190698.4728088,
+    "ast_hash": "be61b2ea5707c42af9f13a66ffe2983b",
+    "semantic_hash": ""
+  },
+  "web/app/api/stripe/webhook/route.ts": {
+    "mtime": 1782190698.4731097,
+    "ast_hash": "87ba02625ed8c86ce9c333c80882a896",
+    "semantic_hash": ""
+  },
+  "web/app/api/usage/route.ts": {
+    "mtime": 1782190698.4734821,
+    "ast_hash": "069ea719f15118c3eda4a809ab744247",
+    "semantic_hash": ""
+  },
+  "web/app/dashboard/page.tsx": {
+    "mtime": 1782190698.473899,
+    "ast_hash": "c42e81ff52e5698de128aefe3b212b95",
+    "semantic_hash": ""
+  },
+  "web/app/layout.tsx": {
+    "mtime": 1782190698.474262,
+    "ast_hash": "02d981b861561bf7d848aed91ce8e400",
+    "semantic_hash": ""
+  },
+  "web/app/page.tsx": {
+    "mtime": 1782190698.4746723,
+    "ast_hash": "132a9bbb65fed08d5309c5c0e533da19",
+    "semantic_hash": ""
+  },
+  "web/app/pricing/page.tsx": {
+    "mtime": 1782190698.4753408,
+    "ast_hash": "94e4f751e2d23dbb580e46ac09948a0e",
+    "semantic_hash": ""
+  },
+  "web/app/sign-in/[[...sign-in]]/page.tsx": {
+    "mtime": 1782190698.4757338,
+    "ast_hash": "9f87a864eb1331795e9291ef02c7c179",
+    "semantic_hash": ""
+  },
+  "web/app/sign-up/[[...sign-up]]/page.tsx": {
+    "mtime": 1782190698.4759793,
+    "ast_hash": "09c32779d5ac2b0212f199ef334bad6e",
+    "semantic_hash": ""
+  },
+  "web/lib/stripe.ts": {
+    "mtime": 1782190698.4761806,
+    "ast_hash": "73a8af903f70380d71d4e3775bd9bb70",
+    "semantic_hash": ""
+  },
+  "web/lib/supabase.ts": {
+    "mtime": 1782191725.8552732,
+    "ast_hash": "9bb63a9e2d494dd199f21d9b4a548a2f",
+    "semantic_hash": ""
+  },
+  "web/middleware.ts": {
+    "mtime": 1782190698.4765098,
+    "ast_hash": "923b772c6a7265c9b8793e3236392244",
+    "semantic_hash": ""
+  },
+  "web/next-env.d.ts": {
+    "mtime": 1782190823.3328633,
+    "ast_hash": "ba64ff7d54714a8f64db89b1003207d8",
+    "semantic_hash": ""
+  },
+  "web/next.config.ts": {
+    "mtime": 1782190698.476829,
+    "ast_hash": "c16ad4cf9bb72e07f4903e65920ee64a",
+    "semantic_hash": ""
+  },
+  "web/package.json": {
+    "mtime": 1782190698.4769943,
+    "ast_hash": "10c26ec67a025088afd3bdff973d49bc",
+    "semantic_hash": ""
+  },
+  "web/postcss.config.js": {
+    "mtime": 1782190698.4771433,
+    "ast_hash": "8640f9b2e6475cc3f5b1ff4548925765",
+    "semantic_hash": ""
+  },
+  "web/supabase/migrations/001_init.sql": {
+    "mtime": 1782190698.4773884,
+    "ast_hash": "c63f1eaf9fcb4aa23a3bd96692283f64",
+    "semantic_hash": ""
+  },
+  "web/tailwind.config.ts": {
+    "mtime": 1782190698.4775512,
+    "ast_hash": "305d02c590adb7301eef90ac5a77dbb7",
+    "semantic_hash": ""
+  },
+  "web/tsconfig.json": {
+    "mtime": 1782190823.3319204,
+    "ast_hash": "dc871ed74d0b5055b05923ff25d11d34",
+    "semantic_hash": ""
+  },
+  "web/vercel.json": {
+    "mtime": 1782190698.4779944,
+    "ast_hash": "304cc91f52afceab82afaf3424c63aac",
+    "semantic_hash": ""
+  },
+  "CHANGELOG.md": {
+    "mtime": 1781417653.3128707,
+    "ast_hash": "c078681e98754649a0909019e0cb5289",
+    "semantic_hash": ""
+  },
+  "LAUNCH.md": {
+    "mtime": 1782190698.4696186,
+    "ast_hash": "e7dd2c73bee9494a28f8f8d776e8f16c",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1782190698.4707248,
+    "ast_hash": "8859079c23289df7d0ad6f2da55bde0d",
+    "semantic_hash": ""
+  },
+  "electron-app/control.html": {
+    "mtime": 1781495998.7639508,
+    "ast_hash": "936ea214aa5080872811c90e7d7ac9ba",
+    "semantic_hash": ""
+  },
+  "electron-app/overlay.html": {
+    "mtime": 1782140522.1256938,
+    "ast_hash": "aa5703994d2a68668510591c70681e93",
+    "semantic_hash": ""
+  },
+  "index.html": {
+    "mtime": 1782140522.1282995,
+    "ast_hash": "b3e5a70a1c80eb13227dfc78d0b1e572",
+    "semantic_hash": ""
+  }
+}
