@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to AcePrep AI are documented here.
+All notable changes to Wisp are documented here.
 
 ---
 
