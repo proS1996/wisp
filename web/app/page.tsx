@@ -191,7 +191,8 @@ export default function LandingPage() {
           <span className="text-[#64748b] text-sm">© 2026 Wisp. Built for developers.</span>
           <div className="flex items-center gap-6 text-sm text-[#64748b]">
             <Link href="/pricing" className="hover:text-[#e2e8f0] transition-colors">Pricing</Link>
-            <a href="https://github.com/pros1996/wisp" target="_blank" rel="noopener noreferrer" className="hover:text-[#e2e8f0] transition-colors">GitHub</a>
+            <Link href="/terms" className="hover:text-[#e2e8f0] transition-colors">Terms</Link>
+            <Link href="/privacy" className="hover:text-[#e2e8f0] transition-colors">Privacy</Link>
             <Link href="/dashboard" className="hover:text-[#e2e8f0] transition-colors">App</Link>
           </div>
         </div>

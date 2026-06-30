@@ -44,3 +44,12 @@ body {
 .prose-dark strong { color: #e2e8f0; font-weight: 600; }
 .prose-dark ul, .prose-dark ol { padding-left: 1.2rem; }
 .prose-dark li { margin: 0.25rem 0; }
+
+/* Legal pages (Terms / Privacy) */
+.legal h2 { color: #e2e8f0; font-size: 1.15rem; font-weight: 700; margin: 2rem 0 0.6rem; }
+.legal p { color: #94a3b8; line-height: 1.75; margin: 0.6rem 0; }
+.legal ul { color: #94a3b8; line-height: 1.75; padding-left: 1.3rem; margin: 0.6rem 0; list-style: disc; }
+.legal li { margin: 0.4rem 0; }
+.legal strong { color: #e2e8f0; font-weight: 600; }
+.legal a { color: #8b5cf6; text-decoration: none; }
+.legal a:hover { text-decoration: underline; }

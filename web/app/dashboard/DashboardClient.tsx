@@ -161,12 +161,6 @@ export default function DashboardClient() {
     }
   }
 
-  async function handleManageBilling() {
-    const res = await fetch("/api/stripe/portal", { method: "POST" });
-    const data = await res.json();
-    if (data.url) window.location.href = data.url;
-  }
-
   const isPro = usage?.subscription === "pro";
 
   return (
@@ -197,9 +191,9 @@ export default function DashboardClient() {
             </div>
           )}
           {isPro ? (
-            <button onClick={handleManageBilling} className="text-xs text-[#64748b] hover:text-[#e2e8f0] transition-colors">
-              Manage billing
-            </button>
+            <Link href="/account" className="text-xs text-[#64748b] hover:text-[#e2e8f0] transition-colors">
+              Account
+            </Link>
           ) : (
             <Link href="/pricing" className="text-xs bg-[#8b5cf6] text-[#0a0a0f] px-3 py-1.5 rounded-lg font-bold hover:bg-[#7c3aed] transition-colors">
               Upgrade Pro
