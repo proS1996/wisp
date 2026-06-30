@@ -1,0 +1,10 @@
+*.docx
+*.xlsx
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.gif
+node_modules/
+.next/
+.git/

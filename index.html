@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AcePrep AI</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --surface2: #1e1e24;
+    --surface3: #26262e;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0f0f4;
+    --muted: #8b8b99;
+    --accent: #7c6ff7;
+    --accent-glow: rgba(124,111,247,0.15);
+    --accent2: #5dd3b0;
+    --danger: #f05f5f;
+    --success: #5dd3b0;
+    --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    height: 48px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .logo-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .api-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 0 10px;
+    height: 32px;
+  }
+
+  .api-input-wrap label {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .api-input-wrap input {
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 12px;
+    width: 200px;
+    font-family: var(--mono);
+  }
+
+  .api-input-wrap input::placeholder { color: var(--muted); }
+
+  .badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 20px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .badge-accent { background: var(--accent-glow); color: var(--accent); border: 1px solid rgba(124,111,247,0.3); }
+  .badge-success { background: rgba(93,211,176,0.1); color: var(--success); border: 1px solid rgba(93,211,176,0.25); }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex: 1;
+    overflow: hidden;
+    gap: 0;
+  }
+
+  /* LEFT PANEL */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface3) transparent;
+  }
+
+  /* UPLOAD ZONE */
+  .upload-zone {
+    border: 1.5px dashed var(--border2);
+    border-radius: 12px;
+    padding: 40px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+    margin-bottom: 16px;
+  }
+
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: var(--accent-glow);
+  }
+
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer;
+    width: 100%; height: 100%;
+  }
+
+  .upload-icon {
+    font-size: 32px;
+    margin-bottom: 12px;
+    opacity: 0.4;
+  }
+
+  .upload-label {
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+
+  .upload-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* IMAGE PREVIEW */
+  .img-preview {
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border2);
+    margin-bottom: 16px;
+    position: relative;
+    display: none;
+  }
+
+  .img-preview img {
+    width: 100%;
+    display: block;
+    max-height: 320px;
+    object-fit: contain;
+    background: #000;
+  }
+
+  .img-preview-actions {
+    position: absolute;
+    top: 8px; right: 8px;
+    display: flex;
+    gap: 6px;
+  }
+
+  /* SCREENSHOT BTN */
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 10px;
+  }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--text);
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: var(--surface3); border-color: rgba(255,255,255,0.2); }
+  .btn:active { transform: scale(0.98); }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: transparent;
+    color: #fff;
+  }
+  .btn-primary:hover { background: #8f84f9; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 6px; }
+
+  .btn-danger { border-color: rgba(240,95,95,0.3); color: var(--danger); }
+  .btn-danger:hover { background: rgba(240,95,95,0.1); }
+
+  .controls-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  /* MANUAL TEXT */
+  .manual-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 12px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    resize: vertical;
+    min-height: 100px;
+    outline: none;
+    line-height: 1.6;
+    transition: border-color 0.2s;
+  }
+
+  .manual-input:focus { border-color: var(--accent); }
+  .manual-input::placeholder { color: var(--muted); }
+
+  .or-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .or-divider::before, .or-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* OPTIONS */
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .option-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+
+  .option-pill:hover { border-color: var(--border2); }
+  .option-pill.active { border-color: var(--accent); background: var(--accent-glow); color: var(--accent); }
+
+  .option-pill input[type=radio], .option-pill input[type=checkbox] { display: none; }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* RESPONSE AREA */
+  .response-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface3) transparent;
+  }
+
+  .empty-state {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .empty-icon { font-size: 40px; opacity: 0.3; }
+  .empty-title { font-size: 15px; font-weight: 500; color: var(--text); opacity: 0.4; }
+  .empty-sub { font-size: 13px; max-width: 280px; line-height: 1.6; }
+
+  /* RESULT BLOCKS */
+  .result-block {
+    margin-bottom: 20px;
+    animation: fadeUp 0.3s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-section-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .result-section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text);
+  }
+
+  .result-card p { margin-bottom: 8px; }
+  .result-card p:last-child { margin-bottom: 0; }
+
+  .result-card ul {
+    padding-left: 18px;
+    margin-bottom: 8px;
+  }
+
+  .result-card li { margin-bottom: 4px; }
+
+  .code-block {
+    background: #0a0a0c;
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .code-lang {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .copy-btn {
+    font-size: 11px;
+    color: var(--muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: color 0.15s;
+  }
+  .copy-btn:hover { color: var(--text); }
+
+  pre {
+    padding: 16px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    font-family: var(--mono);
+    line-height: 1.65;
+    color: #c9d1d9;
+    scrollbar-width: thin;
+  }
+
+  /* Syntax highlight colors */
+  .kw { color: #c792ea; }
+  .fn { color: #82aaff; }
+  .st { color: #c3e88d; }
+  .cm { color: #546e7a; }
+  .nm { color: #f78c6c; }
+  .op { color: #89ddff; }
+
+  /* COMPLEXITY BADGES */
+  .complexity-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .complexity-badge {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 600;
+    font-family: var(--mono);
+  }
+
+  .cb-time { background: rgba(124,111,247,0.12); color: var(--accent); border: 1px solid rgba(124,111,247,0.25); }
+  .cb-space { background: rgba(93,211,176,0.1); color: var(--accent2); border: 1px solid rgba(93,211,176,0.2); }
+
+  /* THINKING ANIM */
+  .thinking {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .thinking-dots {
+    display: flex;
+    gap: 4px;
+  }
+
+  .thinking-dots span {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.3;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.3; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+
+  /* BOTTOM BAR */
+  .bottombar {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    flex-shrink: 0;
+    gap: 12px;
+  }
+
+  .shortcut-hint {
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .kbd {
+    background: var(--surface3);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text);
+  }
+
+  /* ERROR */
+  .error-msg {
+    background: rgba(240,95,95,0.08);
+    border: 1px solid rgba(240,95,95,0.2);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12px;
+    color: var(--danger);
+    margin-top: 8px;
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 10px; }
+
+  /* MODE TABS */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 3px;
+  }
+
+  .tab {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all 0.15s;
+    border: none;
+    background: none;
+  }
+
+  .tab.active {
+    background: var(--surface3);
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    AcePrep AI
+    <span class="badge badge-accent">Beta</span>
+  </div>
+  <div class="topbar-right">
+    <div class="api-input-wrap">
+      <label>Model</label>
+      <select id="modelSelect" style="background:none;border:none;outline:none;color:var(--text);font-size:12px;cursor:pointer;padding:0 2px;">
+        <option value="gemini-2.5-flash-preview-05-20" style="background:#16161a">2.5 Flash ⚡ (Free)</option>
+        <option value="gemini-2.0-flash" style="background:#16161a">2.0 Flash (Free)</option>
+        <option value="gemini-1.5-flash" style="background:#16161a">1.5 Flash (Free)</option>
+        <option value="gemini-2.5-pro" style="background:#16161a">2.5 Pro 🔑 (Paid)</option>
+      </select>
+    </div>
+    <div class="api-input-wrap">
+      <label>Gemini API Key</label>
+      <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off">
+    </div>
+    <span class="badge badge-success" id="statusBadge">Ready</span>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT: INPUT PANEL -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Problem Input</span>
+      <div class="tabs">
+        <button class="tab active" onclick="switchMode('image')">Screenshot</button>
+        <button class="tab" onclick="switchMode('text')">Text</button>
+      </div>
+    </div>
+    <div class="panel-body">
+
+      <!-- IMAGE MODE -->
+      <div id="imageMode">
+        <div class="img-preview" id="imgPreview">
+          <img id="previewImg" src="" alt="Problem screenshot">
+          <div class="img-preview-actions">
+            <button class="btn btn-sm btn-danger" onclick="clearImage()">✕ Clear</button>
+          </div>
+        </div>
+
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="fileInput" accept="image/*" onchange="handleFile(event)">
+          <div class="upload-icon">📸</div>
+          <div class="upload-label">Drop a screenshot here</div>
+          <div class="upload-sub">PNG, JPG, or paste with ⌘V</div>
+        </div>
+
+        <div class="controls-row">
+          <button class="btn" onclick="triggerPaste()">
+            ⌘ Paste from clipboard
+          </button>
+        </div>
+      </div>
+
+      <!-- TEXT MODE -->
+      <div id="textMode" style="display:none;">
+        <div class="section-label">Paste the problem</div>
+        <textarea class="manual-input" id="manualText" rows="8"
+          placeholder="Two Sum&#10;&#10;Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target..."></textarea>
+      </div>
+
+      <div class="or-divider">Options</div>
+
+      <div class="section-label">Language</div>
+      <div class="options-grid" id="langOptions">
+        <label class="option-pill active"><input type="radio" name="lang" value="Python" checked> 🐍 Python</label>
+        <label class="option-pill"><input type="radio" name="lang" value="JavaScript"> 🟨 JavaScript</label>
+        <label class="option-pill"><input type="radio" name="lang" value="Java"> ☕ Java</label>
+        <label class="option-pill"><input type="radio" name="lang" value="C++"> ⚡ C++</label>
+      </div>
+
+      <div class="section-label" style="margin-top:12px">Response style</div>
+      <div class="options-grid" id="styleOptions">
+        <label class="option-pill active"><input type="radio" name="style" value="full" checked> 🎯 Full solution</label>
+        <label class="option-pill"><input type="radio" name="style" value="hints"> 💡 Hints only</label>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- RIGHT: OUTPUT PANEL -->
+  <div class="right-panel">
+    <div class="panel-header">
+      <span class="panel-title">AI Response</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="modelTag" class="badge badge-accent" style="display:none;"></span>
+        <button class="btn btn-sm" onclick="clearResult()" id="clearBtn" style="display:none;">Clear</button>
+      </div>
+    </div>
+
+    <div class="response-area" id="responseArea">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">🤖</div>
+        <div class="empty-title">No problem loaded</div>
+        <div class="empty-sub">Upload a screenshot or paste a coding problem, add your Gemini API key, then hit Analyze.</div>
+      </div>
+    </div>
+
+    <div class="bottombar">
+      <div class="shortcut-hint">
+        <kbd class="kbd">⌘</kbd><kbd class="kbd">↵</kbd> to analyze
+      </div>
+      <button class="btn btn-primary" id="analyzeBtn" onclick="analyze()">
+        ✨ Analyze Problem
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let imageBase64 = null;
+let currentMode = 'image';
+
+// --- MODE SWITCH ---
+function switchMode(mode) {
+  currentMode = mode;
+  document.getElementById('imageMode').style.display = mode === 'image' ? 'block' : 'none';
+  document.getElementById('textMode').style.display = mode === 'text' ? 'block' : 'none';
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && mode === 'image') || (i === 1 && mode === 'text'));
+  });
+}
+
+// --- RADIO PILL ACTIVE STATE ---
+document.querySelectorAll('.option-pill input').forEach(radio => {
+  radio.addEventListener('change', () => {
+    const name = radio.name;
+    document.querySelectorAll(`.option-pill input[name="${name}"]`).forEach(r => {
+      r.closest('.option-pill').classList.toggle('active', r === radio);
+    });
+  });
+});
+
+// --- FILE HANDLING ---
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (file) loadImage(file);
+}
+
+function loadImage(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const data = e.target.result;
+    imageBase64 = data.split(',')[1];
+    document.getElementById('previewImg').src = data;
+    document.getElementById('imgPreview').style.display = 'block';
+    document.getElementById('uploadZone').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearImage() {
+  imageBase64 = null;
+  document.getElementById('imgPreview').style.display = 'none';
+  document.getElementById('uploadZone').style.display = 'block';
+  document.getElementById('fileInput').value = '';
+}
+
+// --- PASTE ---
+async function triggerPaste() {
+  try {
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      for (const type of item.types) {
+        if (type.startsWith('image/')) {
+          const blob = await item.getType(type);
+          loadImage(blob);
+          return;
+        }
+      }
+    }
+    alert('No image found in clipboard. Copy a screenshot first.');
+  } catch (e) {
+    alert('Clipboard access denied. Please use the file upload or paste directly into the drop zone.');
+  }
+}
+
+// Paste anywhere
+window.addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type.startsWith('image/')) {
+      loadImage(item.getAsFile());
+      break;
+    }
+  }
+});
+
+// Drag and drop
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  zone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) loadImage(file);
+});
+
+// Cmd+Enter shortcut
+window.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') analyze();
+});
+
+// --- ANALYZE ---
+async function analyze() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { showError('Please enter your Gemini API key.'); return; }
+
+  const lang = document.querySelector('input[name="lang"]:checked').value;
+  const style = document.querySelector('input[name="style"]:checked').value;
+  const model = document.getElementById('modelSelect').value;
+
+  let userContent = [];
+
+  if (currentMode === 'image') {
+    if (!imageBase64) { showError('Please upload a screenshot first.'); return; }
+    userContent.push({ inlineData: { mimeType: 'image/png', data: imageBase64 } });
+    userContent.push({ text: buildPrompt(lang, style) });
+  } else {
+    const text = document.getElementById('manualText').value.trim();
+    if (!text) { showError('Please paste a problem first.'); return; }
+    userContent.push({ text: `${text}\n\n---\n${buildPrompt(lang, style)}` });
+  }
+
+  showThinking();
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('statusBadge').textContent = 'Analyzing...';
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: userContent }],
+          generationConfig: { temperature: 0.3, maxOutputTokens: 2000 }
+        })
+      }
+    );
+
+    const data = await res.json();
+
+    if (data.error) {
+      showError(`Gemini error: ${data.error.message}`);
+      return;
+    }
+
+    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    renderResult(raw, lang, style);
+    document.getElementById('statusBadge').textContent = 'Done';
+    document.getElementById('modelTag').textContent = model;
+    document.getElementById('modelTag').style.display = '';
+    document.getElementById('clearBtn').style.display = '';
+
+  } catch (err) {
+    showError(`Network error: ${err.message}`);
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+}
+
+function buildPrompt(lang, style) {
+  if (style === 'hints') {
+    return `This is a coding interview problem. Do NOT give the full solution. Instead:
+1. Identify the core algorithmic pattern (1-2 sentences)
+2. Give 3 progressive hints that guide toward the solution without revealing it
+3. State the optimal time and space complexity
+
+Format your response clearly with these sections: PATTERN, HINTS, COMPLEXITY.
+Use ${lang}.`;
+  }
+
+  return `This is a coding interview problem. Provide:
+1. UNDERSTANDING: Briefly restate what's being asked (2-3 sentences)
+2. APPROACH: The optimal algorithm/pattern to use and why
+3. SOLUTION: Clean, commented ${lang} code
+4. COMPLEXITY: Time and space complexity with brief explanation
+5. EDGE CASES: 2-3 important edge cases to consider
+
+Format clearly with these exact section headers. Write production-quality code with helpful comments.`;
+}
+
+// --- RENDER ---
+function renderResult(raw, lang, style) {
+  const area = document.getElementById('responseArea');
+  document.getElementById('emptyState')?.remove();
+
+  const sections = parseSections(raw);
+  let html = '';
+
+  for (const [title, content] of sections) {
+    const isCode = title === 'SOLUTION' || title === 'CODE';
+    html += `<div class="result-block">`;
+    html += `<div class="result-section-title">${title.toLowerCase()}</div>`;
+
+    if (isCode) {
+      const code = extractCode(content);
+      html += `<div class="code-block">
+        <div class="code-header">
+          <span class="code-lang">${lang}</span>
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+        </div>
+        <pre><code>${escapeHtml(code)}</code></pre>
+      </div>`;
+    } else if (title === 'COMPLEXITY') {
+      html += `<div class="result-card">${formatComplexity(content)}</div>`;
+    } else {
+      html += `<div class="result-card">${formatText(content)}</div>`;
+    }
+    html += `</div>`;
+  }
+
+  if (!sections.length) {
+    html = `<div class="result-block">
+      <div class="result-section-title">response</div>
+      <div class="result-card">${formatText(raw)}</div>
+    </div>`;
+  }
+
+  area.innerHTML = html;
+}
+
+function parseSections(text) {
+  const sectionRe = /(?:^|\n)(UNDERSTANDING|APPROACH|SOLUTION|CODE|COMPLEXITY|EDGE CASES|PATTERN|HINTS)[:\s]*/gm;
+  const matches = [...text.matchAll(sectionRe)];
+  if (!matches.length) return [];
+
+  const sections = [];
+  for (let i = 0; i < matches.length; i++) {
+    const title = matches[i][1].toUpperCase();
+    const start = matches[i].index + matches[i][0].length;
+    const end = i + 1 < matches.length ? matches[i + 1].index : text.length;
+    const content = text.slice(start, end).trim();
+    if (content) sections.push([title, content]);
+  }
+  return sections;
+}
+
+function extractCode(text) {
+  const m = text.match(/```[\w]*\n?([\s\S]*?)```/);
+  return m ? m[1].trim() : text.replace(/```[\w]*/g, '').replace(/```/g, '').trim();
+}
+
+function formatText(text) {
+  return text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code style="background:var(--surface3);padding:1px 5px;border-radius:4px;font-size:11.5px;font-family:var(--mono)">$1</code>')
+    .replace(/\n- /g, '\n• ')
+    .replace(/\n\n/g, '</p><p>')
+    .replace(/\n/g, '<br>')
+    .replace(/^/, '<p>').replace(/$/, '</p>');
+}
+
+function formatComplexity(text) {
+  const timeMatch = text.match(/[Tt]ime[:\s]+([^\n]+)/);
+  const spaceMatch = text.match(/[Ss]pace[:\s]+([^\n]+)/);
+  let html = '';
+  if (timeMatch || spaceMatch) {
+    html += '<div class="complexity-row">';
+    if (timeMatch) html += `<span class="complexity-badge cb-time">⏱ Time: ${timeMatch[1].trim()}</span>`;
+    if (spaceMatch) html += `<span class="complexity-badge cb-space">💾 Space: ${spaceMatch[1].trim()}</span>`;
+    html += '</div>';
+  }
+  html += `<div style="margin-top:${(timeMatch || spaceMatch) ? '10px' : '0'}">${formatText(text)}</div>`;
+  return html;
+}
+
+function escapeHtml(text) {
+  return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function copyCode(btn) {
+  const code = btn.closest('.code-block').querySelector('pre code').textContent;
+  navigator.clipboard.writeText(code);
+  btn.textContent = 'Copied!';
+  setTimeout(() => btn.textContent = 'Copy', 1500);
+}
+
+function showThinking() {
+  const model = document.getElementById('modelSelect').value;
+  const area = document.getElementById('responseArea');
+  area.innerHTML = `<div class="thinking">
+    <div class="thinking-dots"><span></span><span></span><span></span></div>
+    Analyzing with ${model}...
+  </div>`;
+}
+
+function showError(msg) {
+  const area = document.getElementById('responseArea');
+  const existing = area.querySelector('.error-msg');
+  if (existing) existing.remove();
+  const div = document.createElement('div');
+  div.className = 'error-msg';
+  div.textContent = '⚠ ' + msg;
+  area.prepend(div);
+  document.getElementById('statusBadge').textContent = 'Error';
+}
+
+function clearResult() {
+  const area = document.getElementById('responseArea');
+  area.innerHTML = `<div class="empty-state" id="emptyState">
+    <div class="empty-icon">🤖</div>
+    <div class="empty-title">No problem loaded</div>
+    <div class="empty-sub">Upload a screenshot or paste a coding problem, add your Gemini API key, then hit Analyze.</div>
+  </div>`;
+  document.getElementById('clearBtn').style.display = 'none';
+  document.getElementById('modelTag').style.display = 'none';
+  document.getElementById('statusBadge').textContent = 'Ready';
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AcePrep AI</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root {
+    --bg:      rgba(10,10,14,0.92);
+    --surface: rgba(22,22,28,0.95);
+    --surface2:rgba(30,30,38,0.95);
+    --surface3:rgba(38,38,48,0.95);
+    --border:  rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text:    #f0f0f4;
+    --muted:   #8b8b99;
+    --accent:  #7c6ff7;
+    --accent2: #5dd3b0;
+    --danger:  #f05f5f;
+    --mono:    'SF Mono','Fira Code',monospace;
+  }
+  html,body { width:100%; height:100%; background:transparent; overflow:hidden; user-select:none; -webkit-user-select:none; }
+
+  .overlay {
+    width:100%; height:100vh; background:var(--bg);
+    border-radius:14px; border:1px solid var(--border2);
+    display:flex; flex-direction:column; overflow:hidden;
+    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+    font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+  }
+
+  /* TITLEBAR */
+  .titlebar {
+    -webkit-app-region:drag;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 12px; border-bottom:1px solid var(--border);
+    background:var(--surface); border-radius:14px 14px 0 0; flex-shrink:0;
+  }
+  .title-left { display:flex; align-items:center; gap:8px; }
+  .dot-accent { width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 6px var(--accent); }
+  .title { font-size:12px; font-weight:600; color:var(--muted); letter-spacing:.04em; }
+  .title-actions { display:flex; gap:5px; -webkit-app-region:no-drag; }
+  .icon-btn {
+    width:24px; height:24px; border-radius:6px; border:none;
+    background:transparent; color:var(--muted); font-size:13px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    transition:background .15s,color .15s; -webkit-app-region:no-drag;
+  }
+  .icon-btn:hover { background:var(--surface2); color:var(--text); }
+
+  /* CONTENT */
+  .content { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.1) transparent; }
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); border-radius:10px; }
+
+  /* SCREENSHOT STRIP */
+  .ss-empty {
+    border:1.5px dashed var(--border2); border-radius:9px; padding:14px;
+    text-align:center; cursor:pointer; transition:all .15s; -webkit-app-region:no-drag;
+  }
+  .ss-empty:hover { border-color:var(--accent); background:rgba(124,111,247,.07); }
+  .ss-empty-label { font-size:12px; color:var(--muted); }
+  .ss-empty-label kbd { background:var(--surface2); border:1px solid var(--border2); border-radius:3px; padding:1px 5px; font-size:10px; font-family:var(--mono); color:var(--text); }
+  .ss-strip { background:var(--surface2); border:1px solid var(--border2); border-radius:9px; padding:8px; display:none; align-items:center; gap:7px; flex-wrap:wrap; -webkit-app-region:no-drag; }
+  .ss-strip.show { display:flex; }
+  .ss-thumb { position:relative; width:58px; height:42px; border-radius:6px; overflow:hidden; border:1.5px solid var(--border2); flex-shrink:0; transition:border-color .15s; }
+  .ss-thumb:hover { border-color:var(--accent); }
+  .ss-thumb img { width:100%; height:100%; object-fit:cover; display:block; background:#000; }
+  .ss-num { position:absolute; top:2px; left:3px; font-size:8px; font-weight:700; color:#fff; background:rgba(0,0,0,.6); border-radius:3px; padding:0 3px; line-height:14px; }
+  .ss-del { position:absolute; top:2px; right:2px; width:14px; height:14px; border-radius:3px; background:rgba(240,95,95,.85); border:none; color:#fff; font-size:9px; cursor:pointer; display:none; align-items:center; justify-content:center; -webkit-app-region:no-drag; }
+  .ss-thumb:hover .ss-del { display:flex; }
+  .ss-add { padding:5px 10px; background:var(--surface3); border:1px dashed var(--border2); border-radius:6px; color:var(--muted); font-size:10px; font-weight:600; cursor:pointer; transition:all .15s; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; white-space:nowrap; }
+  .ss-add:hover { border-color:var(--accent); color:var(--accent); }
+
+  /* PILLS */
+  .setting-row { display:flex; align-items:center; gap:8px; }
+  .setting-label { font-size:9px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; width:48px; flex-shrink:0; }
+  .pill-group { display:flex; gap:4px; flex-wrap:wrap; -webkit-app-region:no-drag; }
+  .pill { font-size:10px; font-weight:500; padding:3px 9px; border-radius:20px; border:1px solid var(--border2); background:var(--surface2); color:var(--muted); cursor:pointer; transition:all .15s; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; white-space:nowrap; }
+  .pill:hover { color:var(--text); border-color:rgba(255,255,255,.25); }
+  .pill.active { background:rgba(124,111,247,.2); border-color:var(--accent); color:var(--accent); font-weight:600; }
+
+  /* BUTTONS */
+  .btn-row { display:flex; gap:7px; -webkit-app-region:no-drag; }
+  .analyze-btn { flex:1; padding:9px; background:var(--accent); border:none; border-radius:8px; color:#fff; font-size:13px; font-weight:600; cursor:pointer; transition:all .15s; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; }
+  .analyze-btn:hover { background:#8f84f9; }
+  .analyze-btn:active { transform:scale(.98); }
+  .analyze-btn:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+  .reset-btn { padding:9px 13px; background:var(--surface2); border:1px solid var(--border2); border-radius:8px; color:var(--muted); font-size:12px; font-weight:600; cursor:pointer; transition:all .2s cubic-bezier(.34,1.56,.64,1); -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; white-space:nowrap; opacity:0; pointer-events:none; transform:scale(.92); }
+  .reset-btn.show { opacity:1; pointer-events:auto; transform:scale(1); }
+  .reset-btn:hover { background:rgba(240,95,95,.1); border-color:rgba(240,95,95,.35); color:var(--danger); }
+
+  /* OLLAMA STATUS */
+  .ollama-status { background:var(--surface2); border:1px solid var(--border2); border-radius:8px; padding:8px 10px; }
+  .ollama-status-row { display:flex; align-items:center; gap:7px; }
+  .ollama-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); flex-shrink:0; transition:background .3s; }
+  .ollama-info-box { background:rgba(124,111,247,0.08); border:1px solid rgba(124,111,247,0.2); border-radius:7px; padding:8px 10px; font-size:9px; color:var(--muted); line-height:1.8; }
+  .check-btn { font-size:9px; color:var(--muted); background:var(--surface3); border:1px solid var(--border2); border-radius:4px; padding:2px 7px; cursor:pointer; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; }
+  .check-btn:hover { color:var(--text); }
+
+  /* CUSTOM PROMPT */
+  .prompt-toggle { display:flex; align-items:center; justify-content:space-between; cursor:pointer; -webkit-app-region:no-drag; padding:5px 0; }
+  .prompt-toggle-left { display:flex; align-items:center; gap:6px; }
+  .prompt-label { font-size:9px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .prompt-badge { font-size:8px; font-weight:700; padding:1px 6px; background:rgba(124,111,247,.2); border:1px solid rgba(124,111,247,.4); border-radius:20px; color:var(--accent); display:none; }
+  .prompt-badge.show { display:inline-block; }
+  .prompt-chevron { font-size:9px; color:var(--muted); transition:transform .2s; }
+  .prompt-chevron.open { transform:rotate(180deg); }
+  .prompt-body { display:none; flex-direction:column; gap:6px; -webkit-app-region:no-drag; }
+  .prompt-body.show { display:flex; }
+  .prompt-presets { display:flex; gap:4px; flex-wrap:wrap; }
+  .preset-btn { font-size:9px; font-weight:600; padding:3px 8px; border-radius:20px; border:1px solid var(--border2); background:var(--surface2); color:var(--muted); cursor:pointer; transition:all .15s; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; white-space:nowrap; }
+  .preset-btn:hover { color:var(--text); border-color:rgba(255,255,255,.25); }
+  .preset-btn.active { background:rgba(124,111,247,.18); border-color:var(--accent); color:var(--accent); }
+  .prompt-textarea { width:100%; min-height:72px; max-height:140px; background:var(--surface2); border:1px solid var(--border2); border-radius:7px; padding:8px 10px; color:var(--text); font-size:11px; font-family:-apple-system,sans-serif; line-height:1.5; outline:none; resize:vertical; -webkit-app-region:no-drag; -webkit-user-select:text; user-select:text; transition:border-color .15s; }
+  .prompt-textarea:focus { border-color:var(--accent); }
+  .prompt-textarea::placeholder { color:var(--muted); }
+  .prompt-footer { display:flex; align-items:center; justify-content:space-between; }
+  .prompt-clear { font-size:9px; color:var(--muted); background:none; border:none; cursor:pointer; padding:2px 4px; border-radius:4px; transition:color .15s; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif; }
+  .prompt-clear:hover { color:var(--danger); }
+  .prompt-chars { font-size:9px; color:var(--muted); font-family:var(--mono); }
+
+  /* ── VOICE INPUT ─────────────────────────────────────────── */
+  .voice-btn {
+    display:flex; align-items:center; justify-content:center; gap:5px;
+    padding:5px 10px; border-radius:7px; border:1px solid var(--border2);
+    background:var(--surface2); color:var(--muted); font-size:10px; font-weight:600;
+    cursor:pointer; -webkit-app-region:no-drag; font-family:-apple-system,sans-serif;
+    transition:all .2s; white-space:nowrap; flex-shrink:0;
+  }
+  .voice-btn:hover { color:var(--text); border-color:rgba(255,255,255,.25); }
+  .voice-btn.listening {
+    background:rgba(240,95,95,.15); border-color:rgba(240,95,95,.5);
+    color:var(--danger); animation:pulse-border 1.2s ease-in-out infinite;
+  }
+  .voice-btn .mic-icon { font-size:12px; line-height:1; }
+  .voice-dot {
+    width:6px; height:6px; border-radius:50%; background:var(--danger);
+    display:none; animation:blink-dot .8s ease-in-out infinite;
+  }
+  .voice-btn.listening .voice-dot { display:block; }
+  .voice-btn.listening .mic-label { display:none; }
+  .voice-btn .stop-label { display:none; }
+  .voice-btn.listening .stop-label { display:inline; }
+  .voice-status {
+    font-size:9px; color:var(--muted); font-style:italic;
+    padding:2px 0; min-height:14px; transition:color .2s;
+  }
+  .voice-status.active { color:var(--danger); }
+  .voice-status.done   { color:var(--accent2); }
+  @keyframes pulse-border { 0%,100%{box-shadow:0 0 0 0 rgba(240,95,95,.3)} 50%{box-shadow:0 0 0 4px rgba(240,95,95,0)} }
+  @keyframes blink-dot    { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+  /* RESULTS */
+  .result-area { font-size:12px; line-height:1.65; -webkit-user-select:text; user-select:text; }
+  .section-head { font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:10px 0 5px; display:flex; align-items:center; gap:6px; }
+  .section-head::after { content:''; flex:1; height:1px; background:var(--border); }
+  .result-card { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; color:var(--text); font-size:12px; line-height:1.7; }
+  .code-block { background:#07070a; border:1px solid var(--border2); border-radius:8px; overflow:hidden; }
+  .code-header { display:flex; align-items:center; justify-content:space-between; padding:6px 10px; border-bottom:1px solid var(--border); background:var(--surface); }
+  .code-lang { font-size:10px; font-weight:700; color:var(--accent); letter-spacing:.06em; }
+  .copy-btn { font-size:10px; color:var(--muted); background:none; border:none; cursor:pointer; padding:2px 6px; border-radius:4px; transition:color .15s; -webkit-app-region:no-drag; }
+  .copy-btn:hover { color:var(--text); }
+  pre { padding:12px; overflow-x:auto; font-size:11px; font-family:var(--mono); line-height:1.6; color:#c9d1d9; -webkit-user-select:text; user-select:text; }
+  .cb-row { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .cb { font-size:10px; padding:3px 8px; border-radius:20px; font-weight:600; font-family:var(--mono); }
+  .cb-t { background:rgba(124,111,247,.12); color:var(--accent); border:1px solid rgba(124,111,247,.25); }
+  .cb-s { background:rgba(93,211,176,.1); color:var(--accent2); border:1px solid rgba(93,211,176,.2); }
+  .thinking { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; padding:4px 0; }
+  .dots span { display:inline-block; width:5px; height:5px; border-radius:50%; background:var(--accent); opacity:.3; animation:pulse 1.2s ease-in-out infinite; margin-right:3px; }
+  .dots span:nth-child(2) { animation-delay:.2s; }
+  .dots span:nth-child(3) { animation-delay:.4s; }
+  @keyframes pulse { 0%,100%{opacity:.3;transform:scale(1)} 50%{opacity:1;transform:scale(1.3)} }
+  .error-msg { background:rgba(240,95,95,.08); border:1px solid rgba(240,95,95,.2); border-radius:7px; padding:8px 10px; font-size:11px; color:var(--danger); line-height:1.6; }
+  .shortcut-hint { font-size:10px; color:var(--muted); text-align:center; padding-top:4px; }
+  .shortcut-hint kbd { background:var(--surface2); border:1px solid var(--border2); border-radius:3px; padding:1px 5px; font-size:9px; font-family:var(--mono); color:var(--text); }
+
+  /* ZOOM TOAST */
+  #zoomToast { position:fixed; bottom:36px; left:50%; transform:translateX(-50%) scale(0.8); background:rgba(22,22,28,0.96); border:1px solid var(--border2); border-radius:20px; padding:4px 14px; font-size:11px; font-weight:600; color:var(--text); pointer-events:none; opacity:0; transition:opacity .15s,transform .15s; z-index:999; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div class="overlay">
+
+  <div class="titlebar">
+    <div class="title-left">
+      <div class="dot-accent"></div>
+      <span class="title">AcePrep AI</span>
+    </div>
+    <div class="title-actions">
+      <button class="icon-btn" onclick="resetAll()" title="Reset">↺</button>
+      <button class="icon-btn" onclick="window.electronAPI.closeOverlay()" title="Hide">✕</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- SCREENSHOT (Gemini only) -->
+    <div id="ssEmpty" class="ss-empty" onclick="takeScreenshot()">
+      <div class="ss-empty-label">📸 &nbsp;Capture Screen &nbsp;<kbd>⌘⇧S</kbd></div>
+    </div>
+    <div id="ssStrip" class="ss-strip">
+      <div id="ssThumbs"></div>
+      <button class="ss-add" onclick="takeScreenshot()">+ Add &nbsp;<kbd style="background:var(--surface2);border:1px solid var(--border2);border-radius:3px;padding:1px 4px;font-size:9px;font-family:var(--mono);color:var(--text)">⌘⇧S</kbd></button>
+    </div>
+
+    <!-- BACKEND -->
+    <div class="setting-row">
+      <span class="setting-label">Backend</span>
+      <div class="pill-group" id="backendGroup">
+        <button class="pill active" data-val="gemini" onclick="setBackend('gemini',this)">☁ Gemini</button>
+        <button class="pill"        data-val="ollama" onclick="setBackend('ollama',this)">🖥 Ollama (Free)</button>
+        <button class="pill"        data-val="ocr"    onclick="setBackend('ocr',this)">🔍 OCR (Free)</button>
+      </div>
+    </div>
+
+    <!-- GEMINI MODEL -->
+    <div id="geminiSection">
+      <div class="setting-row">
+        <span class="setting-label">Model</span>
+        <div class="pill-group" id="modelGroup">
+          <span style="font-size:10px;color:var(--muted);font-style:italic">Loading…</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- OLLAMA SECTION -->
+    <div id="ollamaSection" style="display:none;display:flex;flex-direction:column;gap:6px;">
+
+      <div class="ollama-status">
+        <div class="ollama-status-row">
+          <span class="ollama-dot" id="ollamaDot"></span>
+          <span id="ollamaStatusText" style="font-size:10px;color:var(--muted);flex:1;">Checking Ollama…</span>
+          <button class="check-btn" onclick="refreshOllamaStatus()">↻ Check</button>
+        </div>
+        <div id="ollamaNotRunning" style="display:none;margin-top:7px;font-size:9px;color:var(--muted);line-height:1.8;">
+          Ollama not running. Install from <strong style="color:var(--accent)">ollama.com</strong> then:<br>
+          <code style="background:var(--surface3);padding:2px 6px;border-radius:4px;font-family:var(--mono);font-size:9px;">ollama serve</code>
+        </div>
+      </div>
+
+      <div class="ollama-info-box">
+        <strong style="color:var(--accent)">How to use Ollama mode:</strong><br>
+        Type your JS question in <strong style="color:var(--text)">Custom Prompt</strong> below → hit Analyze.<br>
+        No screenshot needed · No internet · No limits · 100% local
+      </div>
+
+      <div class="setting-row" id="ollamaCoderRow" style="display:none;">
+        <span class="setting-label" style="font-size:8px;">Model</span>
+        <div class="pill-group" id="ollamaCoderGroup"></div>
+      </div>
+
+      <div id="ollamaModelfileSection" style="display:none;background:rgba(93,211,176,0.07);border:1px solid rgba(93,211,176,0.2);border-radius:8px;padding:8px 10px;">
+        <div style="font-size:9px;font-weight:700;color:var(--accent2);margin-bottom:4px;">⚡ JS Expert Mode</div>
+        <div style="font-size:9px;color:var(--muted);line-height:1.6;margin-bottom:6px;">Creates <code style="font-family:var(--mono)">js-interviewer</code> — a model with JS interview prompt baked in permanently.</div>
+        <button id="createModelfileBtn" onclick="createJsInterviewer()" style="width:100%;padding:5px 10px;background:rgba(93,211,176,0.15);border:1px solid rgba(93,211,176,0.3);border-radius:6px;color:var(--accent2);font-size:10px;font-weight:600;cursor:pointer;font-family:-apple-system,sans-serif;">⚡ Create js-interviewer</button>
+        <div id="modelfileStatus" style="display:none;font-size:9px;margin-top:5px;"></div>
+      </div>
+
+      <div id="ollamaPullSection">
+        <div style="font-size:9px;color:var(--muted);margin-bottom:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;">Need a model?</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button class="preset-btn" onclick="pullModel('qwen2.5-coder:1.5b')">qwen2.5-coder:1.5b <span style="color:var(--muted)">900MB</span></button>
+          <button class="preset-btn" onclick="pullModel('qwen2.5-coder:3b')">qwen2.5-coder:3b <span style="color:var(--muted)">1.9GB</span></button>
+        </div>
+        <div id="pullProgress" style="display:none;margin-top:6px;">
+          <div style="font-size:10px;color:var(--accent);margin-bottom:3px;" id="pullStatus">Pulling…</div>
+          <div style="background:var(--surface3);border-radius:4px;height:4px;overflow:hidden;">
+            <div id="pullBar" style="height:100%;background:var(--accent);width:0%;transition:width .3s;border-radius:4px;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- LANGUAGE -->
+    <div class="setting-row">
+      <span class="setting-label">Lang</span>
+      <div class="pill-group" id="langGroup">
+        <button class="pill" data-val="JavaScript" onclick="setPill('langGroup',this)">JS</button>
+        <button class="pill" data-val="Python"     onclick="setPill('langGroup',this)">Python</button>
+        <button class="pill" data-val="Java"        onclick="setPill('langGroup',this)">Java</button>
+        <button class="pill" data-val="C++"         onclick="setPill('langGroup',this)">C++</button>
+        <button class="pill" data-val="Go"          onclick="setPill('langGroup',this)">Go</button>
+      </div>
+    </div>
+
+    <!-- MODE -->
+    <div class="setting-row">
+      <span class="setting-label">Mode</span>
+      <div class="pill-group" id="modeGroup">
+        <button class="pill active" data-val="full"  onclick="setPill('modeGroup',this)">Full Solution</button>
+        <button class="pill"        data-val="hints" onclick="setPill('modeGroup',this)">Hints Only</button>
+        <button class="pill"        data-val="faang" onclick="setPill('modeGroup',this)">FAANG Mode</button>
+      </div>
+    </div>
+
+    <!-- CUSTOM PROMPT -->
+    <div style="-webkit-app-region:no-drag;">
+      <div class="prompt-toggle" onclick="togglePromptPanel()">
+        <div class="prompt-toggle-left">
+          <span class="prompt-label">Custom Prompt</span>
+          <span class="prompt-badge" id="promptBadge">ACTIVE</span>
+        </div>
+        <span class="prompt-chevron" id="promptChevron">▾</span>
+      </div>
+      <div class="prompt-body" id="promptBody">
+        <div class="prompt-presets" id="presetGroup">
+          <button class="preset-btn" data-prompt="" onclick="applyPreset(this,'')">Default</button>
+          <button class="preset-btn" data-prompt="faang-full" onclick="applyPreset(this,'faang-full')">FAANG Full</button>
+          <button class="preset-btn" data-prompt="faang-hints" onclick="applyPreset(this,'faang-hints')">FAANG Hints</button>
+          <button class="preset-btn" data-prompt="one-liner" onclick="applyPreset(this,'one-liner')">One-liner</button>
+          <button class="preset-btn" data-prompt="direct-solution" onclick="applyPreset(this,'direct-solution')">Code Only</button>
+          <button class="preset-btn" data-prompt="explain-only" onclick="applyPreset(this,'explain-only')">Explain</button>
+          <button class="preset-btn" data-prompt="debug" onclick="applyPreset(this,'debug')">Debug</button>
+        </div>
+        <div style="position:relative;-webkit-app-region:no-drag;">
+          <textarea class="prompt-textarea" id="customPromptInput"
+            placeholder="Paste your JS question here (Ollama mode) or add custom instructions (Gemini mode)…"
+            oninput="onPromptInput()" style="padding-right:46px;"></textarea>
+          <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()" title="Voice input — speak your question"
+            style="position:absolute;right:6px;top:6px;padding:5px 7px;">
+            <span class="mic-icon">🎙</span>
+            <span class="voice-dot"></span>
+          </button>
+        </div>
+        <div class="voice-status" id="voiceStatus"></div>
+        <div id="voiceInstallHint" style="display:none;font-size:9px;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid var(--border2);border-radius:6px;padding:6px 8px;margin-top:4px;line-height:1.5;white-space:pre-wrap;font-family:var(--mono);"></div>
+        <div class="prompt-footer">
+          <button class="prompt-clear" onclick="clearPrompt()">✕ Clear</button>
+          <span class="prompt-chars" id="promptChars">0 chars</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPACITY -->
+    <div class="setting-row">
+      <span class="setting-label">Opacity</span>
+      <div class="pill-group" id="opacityGroup">
+        <button class="pill"        data-val="100" onclick="setPill('opacityGroup',this);setOpacity(100)">100%</button>
+        <button class="pill active" data-val="90"  onclick="setPill('opacityGroup',this);setOpacity(90)">90%</button>
+        <button class="pill"        data-val="75"  onclick="setPill('opacityGroup',this);setOpacity(75)">75%</button>
+        <button class="pill"        data-val="60"  onclick="setPill('opacityGroup',this);setOpacity(60)">60%</button>
+        <button class="pill"        data-val="40"  onclick="setPill('opacityGroup',this);setOpacity(40)">40%</button>
+      </div>
+    </div>
+
+    <!-- ACTIONS -->
+    <div class="btn-row">
+      <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">✨ Analyze</button>
+      <button class="reset-btn"   id="resetBtn"   onclick="resetAll()">↺ New Q</button>
+    </div>
+
+    <!-- RESULT -->
+    <div class="result-area" id="resultArea"></div>
+
+    <!-- SHORTCUTS -->
+    <div class="shortcut-hint">
+      <kbd>⌘⇧S</kbd> Screenshot &nbsp;·&nbsp;
+      <kbd>⌘⇧↵</kbd> Analyze &nbsp;·&nbsp;
+      <kbd>⌘⇧R</kbd> Reset &nbsp;·&nbsp;
+      <kbd>⌘⇧V</kbd> Voice &nbsp;·&nbsp;
+      <kbd>⌘⇧Space</kbd> Toggle &nbsp;·&nbsp;
+      <kbd>⌘⇧C</kbd> Settings
+    </div>
+
+    <div id="zoomToast"></div>
+  </div>
+</div>
+
+<script>
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let screenshots      = [];
+let settings         = {};
+let ollamaCoderModels = [];
+let zoom             = 1;
+
+const DEFAULT_MODELS = [
+  { id:'gemini-2.0-flash-lite', label:'2.0 Lite 🆓' },
+  { id:'gemini-2.0-flash',      label:'2.0 Flash' },
+  { id:'gemini-1.5-flash-8b',   label:'1.5 Flash 8B 🆓' },
+  { id:'gemini-1.5-flash',      label:'1.5 Flash' },
+];
+
+const NICE_NAMES = {
+  'gemini-2.5-pro':                      '2.5 Pro 🔑',
+  'gemini-2.5-pro-preview-06-05':        '2.5 Pro 🔑',
+  'gemini-2.5-pro-preview-05-06':        '2.5 Pro 🔑',
+  'gemini-2.5-flash':                    '2.5 Flash ⚡',
+  'gemini-2.5-flash-preview-05-20':      '2.5 Flash ⚡',
+  'gemini-2.5-flash-preview-04-17':      '2.5 Flash',
+  'gemini-2.5-flash-lite-preview-06-17': '2.5 Lite 🆓',
+  'gemini-2.0-flash':                    '2.0 Flash',
+  'gemini-2.0-flash-latest':             '2.0 Flash',
+  'gemini-2.0-flash-lite':              '2.0 Lite 🆓',
+  'gemini-2.0-flash-lite-latest':       '2.0 Lite 🆓',
+  'gemini-2.0-flash-exp':               '2.0 Flash Exp 🆓',
+  'gemini-2.0-flash-thinking-exp':      '2.0 Think Exp 🆓',
+  'gemini-1.5-flash':                   '1.5 Flash',
+  'gemini-1.5-flash-latest':            '1.5 Flash',
+  'gemini-1.5-flash-8b':                '1.5 Flash 8B 🆓',
+  'gemini-1.5-flash-8b-latest':         '1.5 Flash 8B 🆓',
+  'gemini-1.5-pro':                     '1.5 Pro',
+  'gemini-1.5-pro-latest':              '1.5 Pro',
+};
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+async function init() {
+  settings = await window.electronAPI.getSettings();
+
+  if (settings.language) activatePill('langGroup',    settings.language);
+  if (settings.mode)     activatePill('modeGroup',    settings.mode);
+  if (settings.opacity)  activatePill('opacityGroup', String(settings.opacity));
+
+  if (settings.customPrompt) {
+    document.getElementById('customPromptInput').value = settings.customPrompt;
+    onPromptInput();
+  }
+  if (settings.zoom) {
+    zoom = settings.zoom;
+    document.querySelector('.content').style.zoom = zoom;
+  }
+
+  const backend = settings.backend || 'gemini';
+  if (backend === 'ollama') {
+    document.querySelectorAll('#backendGroup .pill').forEach(b => b.classList.toggle('active', b.dataset.val === 'ollama'));
+    showOllamaUI();
+    setTimeout(() => refreshOllamaStatus(), 150);
+  } else if (backend === 'ocr') {
+    document.querySelectorAll('#backendGroup .pill').forEach(b => b.classList.toggle('active', b.dataset.val === 'ocr'));
+    showOCRUI();
+    setTimeout(() => refreshOllamaStatus(), 150);
+  } else {
+    showGeminiUI();
+    if (settings.apiKey) loadModels(settings.apiKey, settings.model);
+    else renderModelPills(DEFAULT_MODELS, settings.model);
+  }
+}
+
+// ── BACKEND ───────────────────────────────────────────────────────────────────
+function showGeminiUI() {
+  document.getElementById('geminiSection').style.display = 'block';
+  document.getElementById('ollamaSection').style.display = 'none';
+  document.getElementById('ssEmpty').style.display = 'block';
+}
+
+function showOllamaUI() {
+  document.getElementById('geminiSection').style.display = 'none';
+  document.getElementById('ollamaSection').style.display = 'flex';
+  // Hide screenshot strip — not needed for Ollama
+  document.getElementById('ssEmpty').style.display = 'none';
+  document.getElementById('ssStrip').classList.remove('show');
+}
+
+function showOCRUI() {
+  document.getElementById('geminiSection').style.display = 'none';
+  document.getElementById('ollamaSection').style.display = 'flex';
+  // OCR needs screenshots
+  document.getElementById('ssEmpty').style.display = 'block';
+}
+
+function setBackend(val, btn) {
+  setPill('backendGroup', btn);
+  window.electronAPI.saveSettings({ backend: val });
+  if (val === 'ollama') {
+    showOllamaUI();
+    refreshOllamaStatus();
+    // Open and focus prompt box
+    document.getElementById('promptBody').classList.add('show');
+    document.getElementById('promptChevron').classList.add('open');
+    setTimeout(() => {
+      const ta = document.getElementById('customPromptInput');
+      if (ta) { ta.focus(); ta.placeholder = 'Paste your JS interview question here…'; }
+    }, 150);
+  } else if (val === 'ocr') {
+    showOCRUI();
+    refreshOllamaStatus();
+    document.getElementById('customPromptInput').placeholder = 'Optional custom instruction for OCR+AI analysis…';
+  } else {
+    showGeminiUI();
+    document.getElementById('customPromptInput').placeholder = 'Type a custom instruction… or leave empty for default';
+  }
+}
+
+// ── OLLAMA ────────────────────────────────────────────────────────────────────
+async function refreshOllamaStatus() {
+  const dot      = document.getElementById('ollamaDot');
+  const text     = document.getElementById('ollamaStatusText');
+  const notRun   = document.getElementById('ollamaNotRunning');
+  const coderRow = document.getElementById('ollamaCoderRow');
+  const mfSec    = document.getElementById('ollamaModelfileSection');
+
+  dot.style.background = '#888';
+  text.textContent = 'Checking Ollama…';
+  if (notRun)   notRun.style.display   = 'none';
+  if (coderRow) coderRow.style.display = 'none';
+  if (mfSec)    mfSec.style.display    = 'none';
+
+  let status;
+  try { status = await window.electronAPI.ollamaStatus(); }
+  catch(e) { dot.style.background = '#e05252'; text.textContent = 'Error: ' + e.message; return; }
+
+  if (!status?.running) {
+    dot.style.background = '#e05252';
+    text.textContent = 'Ollama not running';
+    if (notRun) notRun.style.display = 'block';
+    return;
+  }
+
+  dot.style.background = '#3ecf8e';
+  ollamaCoderModels = status.coderModels || [];
+
+  if (ollamaCoderModels.length === 0) {
+    text.textContent = 'Ollama running — download a model below';
+  } else {
+    text.textContent = '✔ Ollama ready · ' + ollamaCoderModels.length + ' model' + (ollamaCoderModels.length > 1 ? 's' : '');
+    coderRow.style.display = 'flex';
+    renderCoderPills(ollamaCoderModels, settings.ollamaCoderModel);
+    if (mfSec) mfSec.style.display = 'block';
+  }
+}
+
+function renderCoderPills(models, savedName) {
+  const group = document.getElementById('ollamaCoderGroup');
+  group.innerHTML = '';
+  const def = models.find(m => m.name === savedName)?.name || models[0]?.name;
+  models.forEach(m => {
+    const btn = document.createElement('button');
+    const short = m.name.split(':')[0];
+    const size  = m.size ? (Math.round(m.size / 1024 / 1024 / 100) / 10).toFixed(1) + 'GB' : '';
+    btn.className   = 'pill' + (m.name === def ? ' active' : '');
+    btn.dataset.val = m.name;
+    btn.textContent = short + (size ? ' · ' + size : '');
+    btn.onclick = () => { setPill('ollamaCoderGroup', btn); window.electronAPI.saveSettings({ ollamaCoderModel: m.name }); };
+    group.appendChild(btn);
+  });
+}
+
+async function createJsInterviewer() {
+  const model = getPill('ollamaCoderGroup') || ollamaCoderModels[0]?.name;
+  if (!model) { showError('No coder model selected.'); return; }
+  const btn = document.getElementById('createModelfileBtn');
+  const st  = document.getElementById('modelfileStatus');
+  btn.disabled = true; btn.textContent = 'Creating…';
+  st.style.display = 'block'; st.style.color = 'var(--muted)';
+  st.textContent = 'Building js-interviewer from ' + model + '…';
+  const r = await window.electronAPI.ollamaCreateModelfile({ baseModel: model });
+  btn.disabled = false; btn.textContent = '⚡ Create js-interviewer';
+  if (r.success) {
+    st.style.color = 'var(--accent2)';
+    st.textContent = '✓ js-interviewer created!';
+    setTimeout(refreshOllamaStatus, 1000);
+  } else {
+    st.style.color = 'var(--danger)';
+    st.textContent = 'Error: ' + r.error;
+  }
+}
+
+async function pullModel(name) {
+  const prog = document.getElementById('pullProgress');
+  const st   = document.getElementById('pullStatus');
+  const bar  = document.getElementById('pullBar');
+  prog.style.display = 'block';
+  st.textContent = 'Pulling ' + name + '…';
+  bar.style.width = '0%';
+  window.electronAPI.onOllamaPullProgress(d => {
+    if (d.status) st.textContent = d.status;
+    if (d.total && d.completed) {
+      const pct = Math.round((d.completed / d.total) * 100);
+      bar.style.width = pct + '%';
+      st.textContent = 'Pulling ' + name + '… ' + pct + '%';
+    }
+    if (d.status === 'success') {
+      st.textContent = name + ' ready!';
+      bar.style.width = '100%';
+      setTimeout(() => { prog.style.display = 'none'; refreshOllamaStatus(); }, 1500);
+    }
+  });
+  await window.electronAPI.ollamaPull(name);
+}
+
+// ── GEMINI MODELS ─────────────────────────────────────────────────────────────
+async function loadModels(apiKey, savedModel) {
+  const group = document.getElementById('modelGroup');
+  group.innerHTML = '<span style="font-size:10px;color:var(--muted);font-style:italic">Fetching…</span>';
+  try {
+    const data = await window.electronAPI.fetchModels(apiKey);
+    if (!data?.models?.length) { renderModelPills(DEFAULT_MODELS, savedModel); return; }
+    const ORDER = ['2.5 Flash ⚡','2.5 Flash','2.5 Lite 🆓','2.0 Flash','2.0 Lite 🆓','2.0 Flash Exp 🆓','2.0 Think Exp 🆓','1.5 Flash','1.5 Flash 8B 🆓','1.5 Pro','2.5 Pro 🔑'];
+    const seen = new Set();
+    const models = [];
+    data.models.forEach(m => {
+      const id    = m.name.replace(/^models\//, '');
+      const label = NICE_NAMES[id];
+      if (!label || seen.has(label)) return;
+      seen.add(label);
+      models.push({ id, label });
+    });
+    models.sort((a,b) => {
+      const ai = ORDER.indexOf(a.label), bi = ORDER.indexOf(b.label);
+      return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+    });
+    renderModelPills(models.length ? models : DEFAULT_MODELS, savedModel);
+  } catch { renderModelPills(DEFAULT_MODELS, savedModel); }
+}
+
+function renderModelPills(models, savedModel) {
+  const group = document.getElementById('modelGroup');
+  group.innerHTML = '';
+  const def = models.find(m => m.id === savedModel)?.id || models[0]?.id;
+  models.forEach(m => {
+    const btn = document.createElement('button');
+    btn.className   = 'pill' + (m.id === def ? ' active' : '');
+    btn.dataset.val = m.id;
+    btn.textContent = m.label;
+    btn.onclick = () => setPill('modelGroup', btn);
+    group.appendChild(btn);
+  });
+}
+
+// ── SCREENSHOT ────────────────────────────────────────────────────────────────
+async function takeScreenshot() {
+  const b64 = await window.electronAPI.takeScreenshot();
+  if (b64) addShot(b64);
+}
+
+function addShot(b64) {
+  screenshots.push(b64);
+  renderStrip();
+  document.getElementById('resetBtn').classList.add('show');
+}
+
+function removeShot(i) {
+  screenshots.splice(i, 1);
+  if (!screenshots.length) {
+    document.getElementById('ssStrip').classList.remove('show');
+    document.getElementById('ssEmpty').style.display = 'block';
+  } else renderStrip();
+}
+
+function renderStrip() {
+  document.getElementById('ssEmpty').style.display = 'none';
+  const strip  = document.getElementById('ssStrip');
+  const thumbs = document.getElementById('ssThumbs');
+  strip.classList.add('show');
+  thumbs.innerHTML = '';
+  screenshots.forEach((b64, i) => {
+    thumbs.insertAdjacentHTML('beforeend',
+      '<div class="ss-thumb">' +
+        '<img src="data:image/png;base64,' + b64 + '">' +
+        (screenshots.length > 1 ? '<span class="ss-num">' + (i+1) + '</span>' : '') +
+        '<button class="ss-del" onclick="removeShot(' + i + ')">✕</button>' +
+      '</div>');
+  });
+}
+
+// ── ANALYZE ───────────────────────────────────────────────────────────────────
+async function analyze() {
+  const backend = getPill('backendGroup') || 'gemini';
+  const lang    = getPill('langGroup')    || 'JavaScript';
+  const mode    = getPill('modeGroup')    || 'full';
+  const custom  = document.getElementById('customPromptInput')?.value || '';
+
+  if (backend === 'ollama') {
+    await analyzeWithOllama(lang, mode, custom);
+    return;
+  }
+
+  if (backend === 'ocr') {
+    await analyzeWithOCR(lang, mode, custom);
+    return;
+  }
+
+  // Gemini
+  if (!screenshots.length) { showError('No screenshot. Press ⌘⇧S to capture.'); return; }
+  if (!settings.apiKey)    { showError('No API key. Press ⌘⇧C → Settings.'); return; }
+
+  const model      = getPill('modelGroup') || 'gemini-2.0-flash-lite';
+  window.electronAPI.saveSettings({ model, language: lang, mode, customPrompt: custom });
+  showThinking(model, screenshots.length);
+  document.getElementById('analyzeBtn').disabled = true;
+
+  const prompt     = buildPrompt(lang, mode, screenshots.length);
+  const imageParts = screenshots.map(b64 => ({ inlineData: { mimeType:'image/png', data:b64 } }));
+  const MAX_RETRY  = 3;
+  const DELAYS     = [15, 30, 60];
+
+  for (let attempt = 0; attempt <= MAX_RETRY; attempt++) {
+    try {
+      const data = await window.electronAPI.analyzeImage({ apiKey: settings.apiKey, model, imageParts, prompt });
+      if (data.error) {
+        const code = data.error.code, msg = data.error.message || '';
+        if (code === 429 || msg.includes('quota') || msg.includes('rate')) {
+          if (attempt < MAX_RETRY) { await showRateLimitCountdown(DELAYS[attempt], attempt+1, MAX_RETRY, model); continue; }
+          else { showRateLimitFinal(model); return; }
+        }
+        if (code === 404 || msg.includes('not found'))  showError('Model "' + model + '" not available. Select another.');
+        else if (code === 403)                           showError('Access denied. Try 2.0 Lite 🆓.');
+        else if (msg.includes('API_KEY') || code === 400) showError('Invalid API key. Press ⌘⇧C → Change Key.');
+        else                                             showError('Gemini error (' + code + '): ' + msg);
+        return;
+      }
+      renderResult(data.candidates?.[0]?.content?.parts?.[0]?.text || '', lang);
+      return;
+    } catch(e) {
+      if (attempt === MAX_RETRY) showError('Error: ' + e.message);
+      else await new Promise(r => setTimeout(r, DELAYS[attempt] * 1000));
+    }
+  }
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+// ── OLLAMA ANALYZE ────────────────────────────────────────────────────────────
+async function analyzeWithOllama(lang, mode, customPrompt) {
+  const model = getPill('ollamaCoderGroup') || ollamaCoderModels[0]?.name;
+  if (!model) { showError('No coder model found. Download qwen2.5-coder:1.5b from the Ollama section.'); return; }
+
+  // In FAANG mode, the prompt IS the question — no custom text required
+  const isFaangMode = mode === 'faang' || mode === 'hints';
+  const question = customPrompt || document.getElementById('customPromptInput')?.value.trim();
+
+  if (!question && !isFaangMode) {
+    const body = document.getElementById('promptBody');
+    const ta   = document.getElementById('customPromptInput');
+    if (body) body.classList.add('show');
+    document.getElementById('promptChevron').classList.add('open');
+    if (ta) { ta.style.border = '1.5px solid var(--accent)'; ta.focus(); setTimeout(() => ta.style.border = '', 2000); }
+    showError('Paste your interview question in the Custom Prompt box, then hit Analyze.\n\nTip: Switch to OCR (Free) backend + take a screenshot instead!');
+    return;
+  }
+
+  const modeLabel = mode === 'faang' ? '🎯 FAANG Mode' : mode === 'hints' ? '💡 Hints Mode' : '🤖 Solving';
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('resultArea').innerHTML =
+    '<div class="thinking"><div class="dots"><span></span><span></span><span></span></div>' +
+    modeLabel + ' · ' + model.split(':')[0] + ' · local · no limits</div>';
+
+  // Build prompt using shared builder so all modes get chain-of-thought
+  const fullPrompt = question
+    ? buildPrompt(lang, mode, 0).replace('I am sending 0 screenshots of the same problem.\n\n', '') + '\n\nPROBLEM:\n' + question
+    : buildPrompt(lang, mode, 0).replace('I am sending 0 screenshots of the same problem.\n\n', '') + '\n\nPROBLEM:\n[solve the problem from the screenshot context]';
+
+  try {
+    const result = await window.electronAPI.ollamaAnalyze({ model, imageBase64: null, prompt: fullPrompt });
+    if (result.error) { showError('Ollama: ' + result.error); return; }
+    renderResult(result.text, lang);
+    window.electronAPI.saveSettings({ ollamaCoderModel: model, language: lang, mode, customPrompt: question });
+  } catch(e) {
+    showError('Ollama error: ' + e.message);
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+}
+
+// ── OCR ANALYZE (FREE — Apple Vision, no API key) ─────────────────────────────
+async function analyzeWithOCR(lang, mode, customPrompt) {
+  if (!screenshots.length) { showError('No screenshot. Press ⌘⇧S to capture.'); return; }
+
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('resultArea').innerHTML =
+    '<div class="thinking"><div class="dots"><span></span><span></span><span></span></div>' +
+    '📖 Extracting text with Apple Vision OCR… (free · no API key)</div>';
+
+  // Run OCR on all screenshots and combine text
+  let allText = '';
+  for (let i = 0; i < screenshots.length; i++) {
+    try {
+      const result = await window.electronAPI.ocrScreenshot({ imageBase64: screenshots[i] });
+      if (result.error) {
+        // Format multi-line error nicely with code blocks
+        const lines = result.error.split('\n');
+        const html = lines.map(l => {
+          if (l.match(/^\s{2,}/)) {
+            return '<code style="display:block;background:rgba(0,0,0,.3);border-radius:4px;padding:2px 6px;margin:2px 0;font-family:var(--mono);font-size:10px;color:var(--accent2);">' + l.trim().replace(/</g,'&lt;') + '</code>';
+          }
+          return '<span style="color:var(--muted);font-size:10px;">' + l.replace(/</g,'&lt;') + '</span>';
+        }).join('<br>');
+        document.getElementById('resultArea').innerHTML =
+          '<div class="error-msg"><strong>⚠ OCR Setup Needed</strong><br><br>' + html + '</div>';
+        document.getElementById('resetBtn').classList.add('show');
+        document.getElementById('analyzeBtn').disabled = false;
+        return;
+      }
+      if (result.text) {
+        allText += (allText ? '\n\n--- Screenshot ' + (i + 1) + ' ---\n' : '') + result.text;
+      }
+    } catch(e) {
+      showError('OCR failed: ' + e.message);
+      document.getElementById('analyzeBtn').disabled = false;
+      return;
+    }
+  }
+
+  if (!allText.trim()) {
+    showError('OCR returned no text. Make sure the screenshot contains readable text (code, problem statement, etc.).');
+    document.getElementById('analyzeBtn').disabled = false;
+    return;
+  }
+
+  // Show extracted text briefly, then solve with Ollama coder model (local)
+  const coderModel = getPill('ollamaCoderGroup') || (typeof ollamaCoderModels !== 'undefined' && ollamaCoderModels[0]?.name);
+
+  if (!coderModel) {
+    // No Ollama — just show the extracted text
+    document.getElementById('resultArea').innerHTML =
+      '<div style="background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:10px;">' +
+      '<div style="font-size:10px;color:var(--accent2);font-weight:700;margin-bottom:6px;">📋 OCR EXTRACTED TEXT</div>' +
+      '<pre style="font-size:11px;color:var(--text);white-space:pre-wrap;font-family:var(--mono);margin:0;">' +
+      allText.replace(/</g,'&lt;').replace(/>/g,'&gt;') +
+      '</pre><div style="margin-top:8px;font-size:10px;color:var(--muted);">💡 Install Ollama + a coder model to also get AI answers with OCR backend.</div>' +
+      '</div>';
+    document.getElementById('resetBtn').classList.add('show');
+    document.getElementById('analyzeBtn').disabled = false;
+    return;
+  }
+
+  // Solve with local Ollama using the extracted text
+  document.getElementById('resultArea').innerHTML =
+    '<div class="thinking"><div class="dots"><span></span><span></span><span></span></div>' +
+    '🤖 Solving with ' + coderModel.split(':')[0] + ' (local · free · no limits)</div>';
+
+  const prompt = buildOCRPrompt(lang, mode, customPrompt, allText);
+  try {
+    const result = await window.electronAPI.ollamaAnalyze({ model: coderModel, imageBase64: null, prompt });
+    if (result.error) { showError('Ollama: ' + result.error); return; }
+    renderResult(result.text, lang);
+    window.electronAPI.saveSettings({ language: lang, mode });
+  } catch(e) {
+    showError('Error: ' + e.message);
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+}
+
+function buildOCRPrompt(lang, mode, customPrompt, ocrText) {
+  const problemBlock = 'Here is the problem extracted from a screenshot:\n"""\n' + ocrText + '\n"""\n\n';
+
+  if (customPrompt) return problemBlock + customPrompt + '\nUse ' + lang + ' for all code.';
+
+  if (mode === 'faang') {
+    return problemBlock + PRESET_PROMPTS['faang-full'] + '\nUse ' + lang + ' for all code.';
+  }
+  if (mode === 'hints') {
+    return problemBlock + PRESET_PROMPTS['faang-hints'];
+  }
+  return (
+    problemBlock +
+    'Solve this ' + lang + ' interview problem. Answer ONCE, format exactly:\n' +
+    'PATTERN: [algorithm] — [why it fits in one sentence]\n' +
+    'TRACE: [walk through the given example step by step]\n' +
+    'EDGE CASES: [2 specific cases]\n' +
+    'CODE:\n[complete working ' + lang + ']\n' +
+    'COMPLEXITY: Time O(?) — [reason] | Space O(?) — [reason]\n' +
+    'VERIFY: [re-trace example through code, confirm output]'
+  );
+}
+
+
+function buildPrompt(lang, mode, count) {
+  const pre = count > 1 ? 'I am sending ' + count + ' screenshots of the same problem.\n\n' : '';
+  const custom = document.getElementById('customPromptInput')?.value.trim();
+  if (custom) return pre + custom + '\n\nUse ' + lang + ' for all code.';
+
+  if (mode === 'faang') {
+    return pre + PRESET_PROMPTS['faang-full'] + '\n\nUse ' + lang + ' for all code.';
+  }
+  if (mode === 'hints') {
+    return pre + PRESET_PROMPTS['faang-hints'];
+  }
+  // default full
+  return (
+    pre +
+    'Solve this ' + lang + ' interview problem. Answer ONCE, format exactly:\n' +
+    'PATTERN: [algorithm] — [why it fits in one sentence]\n' +
+    'TRACE: [walk through the given example step by step]\n' +
+    'EDGE CASES: [2 specific cases]\n' +
+    'CODE:\n[complete working ' + lang + ' — no placeholders]\n' +
+    'COMPLEXITY: Time O(?) — [reason] | Space O(?) — [reason]\n' +
+    'VERIFY: [re-trace example through code]'
+  );
+}
+
+// ── RATE LIMIT UI ─────────────────────────────────────────────────────────────
+function showRateLimitCountdown(totalSec, attempt, max, model) {
+  return new Promise(resolve => {
+    let remaining = totalSec;
+    const render = () => {
+      document.getElementById('resultArea').innerHTML =
+        '<div class="error-msg" style="text-align:center;padding:14px;">' +
+          '<div style="font-size:16px;margin-bottom:6px;">⏳</div>' +
+          '<div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:3px;">Rate limit — auto-retrying</div>' +
+          '<div style="font-size:10px;color:var(--muted);margin-bottom:8px;">Attempt ' + attempt + ' of ' + max + '</div>' +
+          '<div style="font-size:26px;font-weight:800;color:var(--accent);font-family:var(--mono);margin-bottom:6px;">' + remaining + 's</div>' +
+          '<div style="font-size:9px;color:var(--muted);">Switch to <strong style="color:var(--accent2)">2.0 Lite 🆓</strong> to avoid limits</div>' +
+        '</div>';
+    };
+    render();
+    const iv = setInterval(() => {
+      remaining--;
+      if (remaining <= 0) { clearInterval(iv); showThinking(model, 0); resolve(); }
+      else render();
+    }, 1000);
+  });
+}
+
+function showRateLimitFinal(model) {
+  document.getElementById('resultArea').innerHTML =
+    '<div class="error-msg"><strong>🚫 Rate limit exhausted</strong><br><br>' +
+    'Model: <code style="font-family:var(--mono)">' + model + '</code><br><br>' +
+    '· Switch to <strong>2.0 Lite 🆓</strong> or <strong>1.5 Flash 8B 🆓</strong><br>' +
+    '· Wait ~1 min and retry<br>· Or switch to <strong>Ollama (Free)</strong> backend</div>';
+  document.getElementById('resetBtn').classList.add('show');
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+// ── RESULT RENDERER ───────────────────────────────────────────────────────────
+function renderResult(raw, lang) {
+  document.getElementById('analyzeBtn').disabled = false;
+  document.getElementById('resetBtn').classList.add('show');
+  if (!raw?.trim()) { showError('No response received. Try again.'); return; }
+
+  const re = /(?:^|\n)(UNDERSTANDING|APPROACH|SOLUTION|CODE|COMPLEXITY|EDGE CASES|PATTERN|HINTS)[:\s]*/gm;
+  const parts = [];
+  let last = 0, m;
+  const matches = [];
+  while ((m = re.exec('\n' + raw)) !== null) matches.push({ title: m[1], idx: m.index });
+
+  if (matches.length < 2) {
+    document.getElementById('resultArea').innerHTML = renderBlock('ANSWER', raw, lang);
+    return;
+  }
+
+  let html = '';
+  for (let i = 0; i < matches.length; i++) {
+    const title   = matches[i].title;
+    const startIdx = raw.indexOf(title);
+    const after   = raw.indexOf('\n', startIdx) + 1;
+    const endIdx  = i + 1 < matches.length ? raw.indexOf(matches[i+1].title) : raw.length;
+    const body    = raw.slice(after, endIdx).trim();
+    html += renderBlock(title, body, lang);
+  }
+  document.getElementById('resultArea').innerHTML = html;
+}
+
+function renderBlock(title, body, lang) {
+  const isCode = title === 'SOLUTION' || title === 'CODE';
+  if (isCode || body.includes('```')) {
+    const code = body.replace(/^```[\w]*\n?/, '').replace(/```$/, '').trim();
+    return '<div class="section-head">' + title + '</div>' +
+      '<div class="code-block">' +
+        '<div class="code-header">' +
+          '<span class="code-lang">' + lang.toUpperCase() + '</span>' +
+          '<button class="copy-btn" onclick="copyCode(this)">Copy</button>' +
+        '</div>' +
+        '<pre>' + escHtml(code) + '</pre>' +
+      '</div>';
+  }
+  if (title === 'COMPLEXITY') {
+    const parts = body.split(/[·\n]/).map(s => s.trim()).filter(Boolean);
+    const pills = parts.map(p => {
+      const isTime = /time/i.test(p);
+      return '<span class="cb ' + (isTime ? 'cb-t' : 'cb-s') + '">' + escHtml(p) + '</span>';
+    }).join('');
+    return '<div class="section-head">' + title + '</div><div class="cb-row">' + pills + '</div>';
+  }
+  return '<div class="section-head">' + title + '</div><div class="result-card">' + escHtml(body) + '</div>';
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function copyCode(btn) {
+  const code = btn.closest('.code-block').querySelector('pre').textContent;
+  navigator.clipboard.writeText(code).then(() => { btn.textContent = '✓ Copied'; setTimeout(() => btn.textContent = 'Copy', 1500); });
+}
+
+function showThinking(model, count) {
+  const note = count > 1 ? ' · ' + count + ' screenshots' : '';
+  document.getElementById('resultArea').innerHTML =
+    '<div class="thinking"><div class="dots"><span></span><span></span><span></span></div>' +
+    'Analyzing with ' + (model.split('-').slice(1).join('-') || model) + note + '…</div>';
+}
+
+function showError(msg) {
+  document.getElementById('resultArea').innerHTML = '<div class="error-msg">⚠ ' + msg + '</div>';
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+// ── RESET ─────────────────────────────────────────────────────────────────────
+function resetAll() {
+  screenshots = [];
+  document.getElementById('ssStrip').classList.remove('show');
+  document.getElementById('resultArea').innerHTML = '';
+  document.getElementById('resetBtn').classList.remove('show');
+  const backend = getPill('backendGroup') || 'gemini';
+  if (backend !== 'ollama') document.getElementById('ssEmpty').style.display = 'block';
+  // OCR always needs screenshots shown
+}
+
+// ── PILL HELPERS ──────────────────────────────────────────────────────────────
+function setPill(groupId, btn) {
+  document.querySelectorAll('#' + groupId + ' .pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function activatePill(groupId, val) {
+  document.querySelectorAll('#' + groupId + ' [data-val]').forEach(b => b.classList.toggle('active', b.dataset.val === val));
+}
+function getPill(groupId) {
+  return document.querySelector('#' + groupId + ' .pill.active')?.dataset.val || '';
+}
+
+function setOpacity(v) { window.electronAPI.setOpacity(v); }
+
+// ── CUSTOM PROMPT ─────────────────────────────────────────────────────────────
+const FEW_SHOT_EXAMPLE = `
+EXAMPLE (study this format):
+Problem: Given array nums and target, return indices of two numbers that add to target.
+Input: nums = [2,7,11,15], target = 9
+
+PATTERN: Hash map — store complement at each step for O(1) lookup instead of nested O(n²) search.
+TRACE:
+  i=0, num=2, complement=7, map={} → 7 not in map → store {2:0}
+  i=1, num=7, complement=2, map={2:0} → 2 found at index 0 → return [0,1] ✓
+EDGE CASES:
+  1. No solution: loop ends without return → return [] (problem guarantees one solution exists)
+  2. Duplicate values [3,3] target=6: map stores {3:0}, then at i=1 complement=3 is in map → [0,1] ✓
+CODE:
+const twoSum = (nums, target) => {
+  const map = new Map();
+  for (let i = 0; i < nums.length; i++) {
+    const complement = target - nums[i];
+    if (map.has(complement)) return [map.get(complement), i];
+    map.set(nums[i], i);
+  }
+  return [];
+};
+COMPLEXITY: Time O(n) — single pass | Space O(n) — map stores at most n entries
+VERIFY: nums=[2,7,11,15], target=9 → i=0: store 2→0. i=1: complement=2 found at 0 → return [0,1] ✓ matches expected
+`;
+
+const PRESET_PROMPTS = {
+  '': '',
+
+  'faang-full':
+    FEW_SHOT_EXAMPLE +
+    '\nNow solve the problem above using the EXACT same format.\n' +
+    'Before writing any code:\n' +
+    '1. Identify the algorithm pattern and WHY it fits\n' +
+    '2. Trace the given example step by step showing variable changes\n' +
+    '3. List at least 2 edge cases\n' +
+    'Then write clean ES6+ JavaScript. Then verify by re-tracing the example through your code.',
+
+  'faang-hints':
+    'You are a FAANG interview coach. Give ONLY hints — never the full solution.\n' +
+    'Format:\n' +
+    'PATTERN: The algorithm family this belongs to (1 sentence)\n' +
+    'KEY INSIGHT: The one observation that unlocks the solution (1 sentence, no spoilers)\n' +
+    'HINTS:\n' +
+    '  1. [directional hint — what data structure to think about]\n' +
+    '  2. [complexity hint — what time complexity is achievable]\n' +
+    '  3. [approach hint — which edge of the problem to attack first]\n' +
+    'AVOID: Common mistakes interviewers see on this problem type\n' +
+    'Do NOT write any code.',
+
+  'one-liner':
+    'Answer in one sentence only — the core idea or solution pattern. No code.',
+
+  'direct-solution':
+    'Give only the complete working JavaScript code. No explanation, no complexity, no preamble. Just clean runnable ES6+ code.',
+
+  'explain-only':
+    'Explain this problem and its solution in plain English only. No code.\n' +
+    'Cover: what the problem is asking, the key insight, the algorithm, and why it works.',
+
+  'debug':
+    'The code I am about to show you has a bug. Your job:\n' +
+    '1. IDENTIFY the exact bug (line number if visible, what is wrong)\n' +
+    '2. EXPLAIN why it is wrong (what it does vs what it should do)\n' +
+    '3. FIX it with minimal changes\n' +
+    '4. VERIFY the fix works on the given example\n' +
+    'Be specific — do not rewrite the whole solution.',
+};
+
+function togglePromptPanel() {
+  document.getElementById('promptBody').classList.toggle('show');
+  document.getElementById('promptChevron').classList.toggle('open');
+}
+
+function applyPreset(btn, key) {
+  document.querySelectorAll('#presetGroup .preset-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('customPromptInput').value = PRESET_PROMPTS[key] || '';
+  onPromptInput();
+}
+
+function onPromptInput() {
+  const val = document.getElementById('customPromptInput').value;
+  document.getElementById('promptChars').textContent = val.length + ' chars';
+  document.getElementById('promptBadge').classList.toggle('show', val.trim().length > 0);
+  const matched = Object.keys(PRESET_PROMPTS).find(k => PRESET_PROMPTS[k] === val.trim());
+  document.querySelectorAll('#presetGroup .preset-btn').forEach(b => b.classList.toggle('active', b.dataset.prompt === (matched ?? '__none__')));
+}
+
+function clearPrompt() {
+  document.getElementById('customPromptInput').value = '';
+  onPromptInput();
+  document.querySelectorAll('#presetGroup .preset-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('#presetGroup .preset-btn[data-prompt=""]')?.classList.add('active');
+}
+
+// ── ZOOM ──────────────────────────────────────────────────────────────────────
+let zoomTimer;
+function showZoomToast(z) {
+  const t = document.getElementById('zoomToast');
+  t.textContent = Math.round(z * 100) + '%';
+  t.style.opacity = '1'; t.style.transform = 'translateX(-50%) scale(1)';
+  clearTimeout(zoomTimer);
+  zoomTimer = setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(-50%) scale(0.8)'; }, 1000);
+}
+
+// ── VOICE INPUT (getUserMedia + Gemini transcription) ─────────────────────────
+let mediaRecorder    = null;
+let audioChunks      = [];
+let isListening      = false;
+let voiceStream      = null;
+
+function initSpeechRecognition() { return null; } // unused, kept for safety
+
+function toggleVoice() {
+  if (!isListening) startVoice();
+  else              stopVoice();
+}
+
+async function startVoice() {
+  // Ensure Custom Prompt panel is open
+  const body = document.getElementById('promptBody');
+  if (!body.classList.contains('show')) {
+    body.classList.add('show');
+    document.getElementById('promptChevron').classList.add('open');
+  }
+
+  updateVoiceUI(true, '🔴 Requesting microphone…');
+
+  try {
+    voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  } catch (err) {
+    updateVoiceUI(false, '⚠ Mic denied: ' + (err.name === 'NotAllowedError' ? 'allow mic in System Preferences' : err.message));
+    return;
+  }
+
+  audioChunks = [];
+  document.getElementById('voiceInstallHint').style.display = 'none';
+
+  // Prefer webm/opus; fall back to whatever is supported
+  const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg', ''].find(t => !t || MediaRecorder.isTypeSupported(t)) || '';
+  mediaRecorder = new MediaRecorder(voiceStream, mimeType ? { mimeType } : {});
+
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) audioChunks.push(e.data);
+  };
+
+  mediaRecorder.onerror = (e) => {
+    updateVoiceUI(false, '⚠ Recording error: ' + e.error?.message);
+    cleanupStream();
+  };
+
+  mediaRecorder.start(250); // collect chunks every 250ms
+  isListening = true;
+  updateVoiceUI(true, '🔴 Recording… click 🎙 or ⌘⇧V to stop & transcribe');
+}
+
+async function stopVoice() {
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+    isListening = false;
+    updateVoiceUI(false, '');
+    return;
+  }
+
+  updateVoiceUI(false, '⏳ Transcribing with Gemini…');
+  isListening = false;
+
+  await new Promise(resolve => {
+    mediaRecorder.onstop = resolve;
+    mediaRecorder.stop();
+  });
+
+  cleanupStream();
+
+  if (!audioChunks.length) {
+    updateVoiceStatus('No audio recorded — try again', '');
+    return;
+  }
+
+  const mimeType = mediaRecorder.mimeType || 'audio/webm';
+  const blob = new Blob(audioChunks, { type: mimeType });
+
+  // Convert blob to base64
+  const base64 = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+
+  const backend = getPill('backendGroup') || 'gemini';
+
+  // ── Transcription routing ───────────────────────────────────────────────────
+  if (backend === 'ollama') {
+    // Ollama mode: fully local via whisper.cpp or openai-whisper python
+    updateVoiceStatus('⏳ Transcribing locally…', 'active');
+    const result = await window.electronAPI.localTranscribe({ audioBase64: base64, mimeType });
+    if (result.error) {
+      // Show install instructions inline
+      updateVoiceStatus('⚠ ' + result.error.split('\n')[0], '');
+      if (result.error.includes('brew') || result.error.includes('pip')) {
+        document.getElementById('voiceInstallHint').style.display = 'block';
+        document.getElementById('voiceInstallHint').textContent =
+          '👆 ' + result.error;
+      }
+      return;
+    }
+    document.getElementById('voiceInstallHint').style.display = 'none';
+    insertTranscript(result.text);
+    updateVoiceStatus('✓ Transcribed locally (100% free & offline) — then Analyze', 'done');
+
+  } else {
+    // Gemini mode: use Gemini API
+    if (!settings.apiKey) {
+      updateVoiceStatus('⚠ No Gemini API key — add one in Settings', '');
+      return;
+    }
+    updateVoiceStatus('⏳ Transcribing…', 'active');
+    const result = await window.electronAPI.transcribeAudio({ apiKey: settings.apiKey, audioBase64: base64, mimeType });
+    if (result.error) { updateVoiceStatus('⚠ Transcription failed: ' + result.error, ''); return; }
+    insertTranscript(result.text);
+    updateVoiceStatus('✓ Transcribed — edit if needed, then Analyze', 'done');
+  }
+}
+
+function insertTranscript(text) {
+  const ta = document.getElementById('customPromptInput');
+  const existing = ta.value.trim();
+  ta.value = existing ? existing + ' ' + text : text;
+  onPromptInput();
+  // Ensure prompt panel is visible
+  const body = document.getElementById('promptBody');
+  if (body && !body.classList.contains('show')) {
+    body.classList.add('show');
+    document.getElementById('promptChevron')?.classList.add('open');
+  }
+}
+
+function cleanupStream() {
+  if (voiceStream) {
+    voiceStream.getTracks().forEach(t => t.stop());
+    voiceStream = null;
+  }
+}
+
+function updateVoiceUI(listening, statusText) {
+  const btn = document.getElementById('voiceBtn');
+  if (listening) btn.classList.add('listening');
+  else           btn.classList.remove('listening');
+  updateVoiceStatus(statusText, listening ? 'active' : (statusText.startsWith('✓') ? 'done' : ''));
+}
+
+function updateVoiceStatus(text, cls) {
+  const el = document.getElementById('voiceStatus');
+  el.textContent = text;
+  el.className = 'voice-status' + (cls ? ' ' + cls : '');
+}
+
+// Stop voice when analyzing or resetting
+const _origAnalyze = analyze;
+analyze = async function() { if (isListening) await stopVoice(); await _origAnalyze(); };
+const _origResetAll = resetAll;
+resetAll = function() { if (isListening) { isListening = false; if (mediaRecorder) try { mediaRecorder.stop(); } catch {} cleanupStream(); } _origResetAll(); updateVoiceStatus('', ''); };
+
+// ── EVENTS ────────────────────────────────────────────────────────────────────
+window.electronAPI.onScreenshotCaptured(b64 => { addShot(b64); });
+window.electronAPI.onClearResult(() => resetAll());
+window.electronAPI.onTriggerAnalyze(() => analyze());
+window.electronAPI.onToggleVoice(() => toggleVoice());
+window.electronAPI.onVoiceStatus(msg => updateVoiceStatus(msg, 'active'));
+window.electronAPI.onSettingsUpdated(s => {
+  settings = { ...settings, ...s };
+  if (s.apiKey && getPill('backendGroup') === 'gemini') loadModels(s.apiKey, s.model);
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'V') {
+    e.preventDefault();
+    toggleVoice();
+  }
+});
+
+document.addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  zoom = Math.min(1.5, Math.max(0.6, zoom + (e.deltaY < 0 ? 0.05 : -0.05)));
+  document.querySelector('.content').style.zoom = zoom;
+  showZoomToast(zoom);
+  window.electronAPI.saveSettings({ zoom });
+}, { passive: false });
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
