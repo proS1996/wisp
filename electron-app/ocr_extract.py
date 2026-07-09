@@ -56,35 +56,34 @@ ObjC.import('Vision');
 ObjC.import('AppKit');
 ObjC.import('Foundation');
 
-var imagePath = $.NSString.alloc.initWithUTF8String(args[0]);
-var imageURL = $.NSURL.fileURLWithPath(imagePath);
-var image = $.NSImage.alloc.initWithContentsOfURL(imageURL);
+function run(args) {
+    var imagePath = $.NSString.alloc.initWithUTF8String(args[0]);
+    var imageURL = $.NSURL.fileURLWithPath(imagePath);
+    var image = $.NSImage.alloc.initWithContentsOfURL(imageURL);
 
-if (!image.isValid) {
-    console.log(JSON.stringify({error: 'Could not load image: ' + args[0]}));
-    $.exit(1);
-}
-
-var cgImageRef = image.CGImageForProposedRectContextHints(null, null, null);
-var handler = $.VNImageRequestHandler.alloc.initWithCGImageOptions(cgImageRef, {});
-var request = $.VNRecognizeTextRequest.alloc.init;
-request.recognitionLevel = 1; // accurate
-request.usesLanguageCorrection = true;
-
-var reqArray = $.NSArray.arrayWithObject(request);
-var error = $();
-handler.performRequestsError(reqArray, error);
-
-var results = request.results;
-var lines = [];
-for (var i = 0; i < results.count; i++) {
-    var obs = results.objectAtIndex(i);
-    var candidates = obs.topCandidatesCount(1);
-    if (candidates.count > 0) {
-        lines.push(ObjC.unwrap(candidates.objectAtIndex(0).string));
+    if (!image.isValid) {
+        return JSON.stringify({error: 'Could not load image: ' + args[0]});
     }
+
+    var cgImageRef = image.CGImageForProposedRectContextHints(null, null, null);
+    var handler = $.VNImageRequestHandler.alloc.initWithCGImageOptions(cgImageRef, {});
+    var request = $.VNRecognizeTextRequest.alloc.init;
+    request.recognitionLevel = 1;
+    request.usesLanguageCorrection = true;
+
+    handler.performRequestsError($.NSArray.arrayWithObject(request), $());
+
+    var results = request.results;
+    var lines = [];
+    for (var i = 0; i < results.count; i++) {
+        var obs = results.objectAtIndex(i);
+        var candidates = obs.topCandidatesCount(1);
+        if (candidates.count > 0) {
+            lines.push(ObjC.unwrap(candidates.objectAtIndex(0).string));
+        }
+    }
+    return JSON.stringify({text: lines.join('\n')});
 }
-console.log(JSON.stringify({text: lines.join('\n')}));
 """
 
 def ocr_with_osascript(image_path):

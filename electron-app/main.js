@@ -525,23 +525,25 @@ ipcMain.handle('ocr-screenshot', async (_, { imageBase64 }) => {
 ObjC.import('Vision');
 ObjC.import('AppKit');
 ObjC.import('Foundation');
-var imgPath = $.NSString.alloc.initWithUTF8String(args[0]);
-var imgURL  = $.NSURL.fileURLWithPath(imgPath);
-var nsImg   = $.NSImage.alloc.initWithContentsOfURL(imgURL);
-if (!nsImg.isValid) { console.log(JSON.stringify({error:'bad image'})); $.exit(1); }
-var cgRef   = nsImg.CGImageForProposedRectContextHints(null, null, null);
-var handler = $.VNImageRequestHandler.alloc.initWithCGImageOptions(cgRef, {});
-var req     = $.VNRecognizeTextRequest.alloc.init;
-req.recognitionLevel = 1;
-req.usesLanguageCorrection = true;
-handler.performRequestsError($.NSArray.arrayWithObject(req), $());
-var results = req.results;
-var lines = [];
-for (var i = 0; i < results.count; i++) {
-  var cands = results.objectAtIndex(i).topCandidatesCount(1);
-  if (cands.count > 0) lines.push(ObjC.unwrap(cands.objectAtIndex(0).string));
+function run(args) {
+  var imgPath = $.NSString.alloc.initWithUTF8String(args[0]);
+  var imgURL  = $.NSURL.fileURLWithPath(imgPath);
+  var nsImg   = $.NSImage.alloc.initWithContentsOfURL(imgURL);
+  if (!nsImg.isValid) { return JSON.stringify({error:'bad image'}); }
+  var cgRef   = nsImg.CGImageForProposedRectContextHints(null, null, null);
+  var handler = $.VNImageRequestHandler.alloc.initWithCGImageOptions(cgRef, {});
+  var req     = $.VNRecognizeTextRequest.alloc.init;
+  req.recognitionLevel = 1;
+  req.usesLanguageCorrection = true;
+  handler.performRequestsError($.NSArray.arrayWithObject(req), $());
+  var results = req.results;
+  var lines = [];
+  for (var i = 0; i < results.count; i++) {
+    var cands = results.objectAtIndex(i).topCandidatesCount(1);
+    if (cands.count > 0) lines.push(ObjC.unwrap(cands.objectAtIndex(0).string));
+  }
+  return JSON.stringify({text: lines.join('\\n')});
 }
-console.log(JSON.stringify({text: lines.join('\\n')}));
 `;
     try {
       fs.writeFileSync(osCLT, jxaSrc);
