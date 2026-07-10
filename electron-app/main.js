@@ -94,6 +94,25 @@ async function captureScreen() {
   return null;
 }
 
+// ─── AREA SCREENSHOT — native macOS interactive selection ────────────────────
+async function captureScreenArea() {
+  if (process.platform !== 'darwin') return captureScreen();
+  const tmpPath = path.join(os.tmpdir(), `wisp_area_${Date.now()}.png`);
+  try {
+    // -x silent, -i interactive, -s selection-only (no window mode), -t png
+    execSync(`screencapture -x -i -s -t png "${tmpPath}"`, { timeout: 60000 });
+    if (fs.existsSync(tmpPath)) {
+      const data = fs.readFileSync(tmpPath);
+      fs.unlinkSync(tmpPath);
+      if (data.length > 500) return data.toString('base64');
+    }
+  } catch (e) {
+    // User pressed Escape or capture failed — not an error
+    try { fs.unlinkSync(tmpPath); } catch {}
+  }
+  return null;
+}
+
 // ─── WINDOWS ─────────────────────────────────────────────────────────────────
 function createOverlayWindow() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
@@ -184,7 +203,7 @@ function registerShortcuts() {
     }
   });
 
-  // ⌘⇧S — screenshot (hides both briefly, then only restores overlay)
+  // ⌘⇧S — full screenshot
   globalShortcut.register('CommandOrControl+Shift+S', async () => {
     const overlayWasVisible = overlayWindow?.isVisible();
     const controlWasVisible = controlWindow?.isVisible();
@@ -194,6 +213,27 @@ function registerShortcuts() {
     await new Promise(r => setTimeout(r, 300));
 
     const base64 = await captureScreen();
+
+    if (overlayWasVisible) { overlayWindow?.showInactive(); isVisible = true; }
+    if (controlWasVisible) { controlWindow?.showInactive(); }
+
+    if (base64) {
+      overlayWindow?.webContents.send('screenshot-captured', base64);
+    } else {
+      overlayWindow?.webContents.send('screenshot-error');
+    }
+  });
+
+  // ⌘⌥⇧S — area selection screenshot (native macOS crosshair picker)
+  globalShortcut.register('CommandOrControl+Alt+Shift+S', async () => {
+    const overlayWasVisible = overlayWindow?.isVisible();
+    const controlWasVisible = controlWindow?.isVisible();
+
+    overlayWindow?.hide();
+    controlWindow?.hide();
+    await new Promise(r => setTimeout(r, 200));
+
+    const base64 = await captureScreenArea();
 
     if (overlayWasVisible) { overlayWindow?.showInactive(); isVisible = true; }
     if (controlWasVisible) { controlWindow?.showInactive(); }
@@ -240,6 +280,22 @@ ipcMain.handle('take-screenshot', async () => {
   await new Promise(r => setTimeout(r, 350));
 
   const base64 = await captureScreen();
+
+  if (overlayWasVisible) { overlayWindow?.showInactive(); isVisible = true; }
+  if (controlWasVisible) { controlWindow?.showInactive(); }
+
+  return base64;
+});
+
+ipcMain.handle('take-screenshot-area', async () => {
+  const overlayWasVisible = overlayWindow?.isVisible();
+  const controlWasVisible = controlWindow?.isVisible();
+
+  overlayWindow?.hide();
+  controlWindow?.hide();
+  await new Promise(r => setTimeout(r, 200));
+
+  const base64 = await captureScreenArea();
 
   if (overlayWasVisible) { overlayWindow?.showInactive(); isVisible = true; }
   if (controlWasVisible) { controlWindow?.showInactive(); }
@@ -435,158 +491,6 @@ app.whenReady().then(async () => {
 
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-
-// ─── OCR (FREE — Apple Vision via ocrmac/Swift/Tesseract, no API key) ────────
-ipcMain.handle('ocr-screenshot', async (_, { imageBase64 }) => {
-  const fs     = require('fs');
-  const os     = require('os');
-  const path   = require('path');
-  const { execFile } = require('child_process');
-
-  // Write the base64 PNG to a temp file
-  const tmpImg = path.join(os.tmpdir(), `wisp_ocr_${Date.now()}.png`);
-  try {
-    fs.writeFileSync(tmpImg, Buffer.from(imageBase64, 'base64'));
-  } catch (e) {
-    return { error: 'Could not write temp image: ' + e.message };
-  }
-
-  const cleanup = () => { try { fs.unlinkSync(tmpImg); } catch {} };
-
-  // Path to our bundled OCR script (lives next to main.js)
-  const scriptPath = path.join(__dirname, 'ocr_extract.py');
-
-  // Try every python3 location that might exist on macOS
-  const pythons = [
-    'python3',
-    '/usr/bin/python3',
-    '/opt/homebrew/bin/python3',   // Apple Silicon brew
-    '/usr/local/bin/python3',      // Intel brew
-    '/Library/Developer/CommandLineTools/usr/bin/python3', // Xcode CLT
-    'python',
-  ];
-
-  let lastErr = '';
-
-  for (const py of pythons) {
-    const result = await new Promise((resolve) => {
-      execFile(py, [scriptPath, tmpImg], { timeout: 30000, maxBuffer: 2 * 1024 * 1024 }, (err, stdout, stderr) => {
-        if (err && !stdout) {
-          resolve({ _err: (stderr || err.message).slice(0, 300) });
-          return;
-        }
-        const raw = (stdout || '').trim();
-        // Find the last JSON object in output (Swift/ocrmac may print other stuff before)
-        const jsonMatch = raw.match(/\{[\s\S]*\}$/);
-        if (!jsonMatch) {
-          resolve({ _err: 'No JSON in output: ' + raw.slice(0, 200) });
-          return;
-        }
-        try {
-          resolve(JSON.parse(jsonMatch[0]));
-        } catch {
-          resolve({ _err: 'Could not parse JSON: ' + raw.slice(0, 200) });
-        }
-      });
-    });
-
-    if (result._err) {
-      lastErr = result._err;
-      // If python itself wasn't found, try next; otherwise it ran but failed
-      if (!lastErr.includes('No such file') && !lastErr.includes('not found') && !lastErr.includes('command not found')) {
-        // Python ran but the script had an error — stop trying other pythons
-        break;
-      }
-      continue;
-    }
-
-    cleanup();
-    if (result.error) return { error: result.error };
-    return { text: result.text || '' };
-  }
-
-  cleanup();
-
-  // ── Zero-install fallback: osascript JXA with ObjC Vision bridge ────────────
-  // osascript is always present on macOS — no python, no brew, no pip needed
-  const { execFile: execFileSync2 } = require('child_process');
-  const osCLT = path.join(os.tmpdir(), `wisp_jxa_${Date.now()}.js`);
-  const absImg = tmpImg.replace(/'/g, "\\'"); // already cleaned up, use original path var
-
-  // Rewrite tmpImg — it was cleaned up above, so write a fresh copy
-  let freshTmp = null;
-  try {
-    freshTmp = path.join(os.tmpdir(), `wisp_ocr2_${Date.now()}.png`);
-    fs.writeFileSync(freshTmp, Buffer.from(imageBase64, 'base64'));
-  } catch {}
-
-  if (freshTmp && fs.existsSync(freshTmp)) {
-    const jxaSrc = `
-ObjC.import('Vision');
-ObjC.import('AppKit');
-ObjC.import('Foundation');
-function run(args) {
-  var imgPath = $.NSString.alloc.initWithUTF8String(args[0]);
-  var imgURL  = $.NSURL.fileURLWithPath(imgPath);
-  var nsImg   = $.NSImage.alloc.initWithContentsOfURL(imgURL);
-  if (!nsImg.isValid) { return JSON.stringify({error:'bad image'}); }
-  var cgRef   = nsImg.CGImageForProposedRectContextHints(null, null, null);
-  var handler = $.VNImageRequestHandler.alloc.initWithCGImageOptions(cgRef, {});
-  var req     = $.VNRecognizeTextRequest.alloc.init;
-  req.recognitionLevel = 1;
-  req.usesLanguageCorrection = true;
-  handler.performRequestsError($.NSArray.arrayWithObject(req), $());
-  var results = req.results;
-  var lines = [];
-  for (var i = 0; i < results.count; i++) {
-    var cands = results.objectAtIndex(i).topCandidatesCount(1);
-    if (cands.count > 0) lines.push(ObjC.unwrap(cands.objectAtIndex(0).string));
-  }
-  return JSON.stringify({text: lines.join('\\n')});
-}
-`;
-    try {
-      fs.writeFileSync(osCLT, jxaSrc);
-    } catch {}
-
-    const ocrResult = await new Promise((resolve) => {
-      execFileSync2('osascript', ['-l', 'JavaScript', osCLT, freshTmp],
-        { timeout: 30000, maxBuffer: 2 * 1024 * 1024 },
-        (err, stdout, stderr) => {
-          try { fs.unlinkSync(osCLT); } catch {}
-          try { fs.unlinkSync(freshTmp); } catch {}
-          const out = (stdout || '').trim();
-          // osascript may prepend lines; find the JSON object
-          for (const line of out.split('\n').reverse()) {
-            const l = line.trim();
-            if (l.startsWith('{')) {
-              try { resolve(JSON.parse(l)); return; } catch {}
-            }
-          }
-          resolve({ _err: stderr || (err ? err.message : 'no output') });
-        });
-    });
-
-    if (ocrResult && !ocrResult._err) {
-      if (ocrResult.error) return { error: ocrResult.error };
-      return { text: ocrResult.text || '' };
-    }
-    // osascript also failed — fall through to final error
-    lastErr += '\nosascript: ' + (ocrResult._err || '').slice(0, 200);
-  }
-
-  return {
-    error:
-      'OCR could not run.\n\n' +
-      'Easiest fix (no account needed):\n' +
-      '  pip3 install ocrmac\n\n' +
-      'No pip3? Run:\n' +
-      '  curl https://bootstrap.pypa.io/get-pip.py | python3\n\n' +
-      'Or install Tesseract:\n' +
-      '  brew install tesseract\n\n' +
-      'Debug: ' + lastErr.slice(0, 300)
-  };
-});
 
 // ─── OLLAMA ──────────────────────────────────────────────────────────────────
 function ollamaRequest(path, method, body) {

@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
   takeScreenshot:       () => ipcRenderer.invoke('take-screenshot'),
+  takeScreenshotArea:   () => ipcRenderer.invoke('take-screenshot-area'),
   fetchModels:          (k) => ipcRenderer.invoke('fetch-models', k),
   analyzeImage:         (p) => ipcRenderer.invoke('analyze-image', p),
   checkPermission:      () => ipcRenderer.invoke('check-permission'),
@@ -29,5 +30,4 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onOllamaPullProgress:  (cb) => ipcRenderer.on('ollama-pull-progress',   (_, d) => cb(d)),
   transcribeAudio:       (p)  => ipcRenderer.invoke('transcribe-audio', p),
   localTranscribe:       (p)  => ipcRenderer.invoke('local-transcribe', p),
-  ocrScreenshot:         (p)  => ipcRenderer.invoke('ocr-screenshot', p),
 });
